@@ -1,0 +1,76 @@
+name: Deploy Homolog (reusable-workflows platform)
+
+# Migration draft: intentionally workflow_dispatch-only for now, so it can be validated
+# independently of the still-active, still push-triggered deploy-homolog-server.yml. See
+# https://github.com/Gabrimeireles/reusable-workflows/blob/main/docs/migration-pricely.md for the
+# full before/after record, secrets to create, and the cutover plan.
+#
+# Pinned to a commit SHA (not yet a v1 tag — reusable-workflows PR
+# https://github.com/Gabrimeireles/reusable-workflows/pull/5 is still open) per
+# docs/adr/0004-versioning-strategy.md's "document why" rule for temporary SHA pins. Move to
+# `@v1` once that PR merges and a release is tagged.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reset_database:
+        description: "Drop/recreate schema before deploy. This is destructive."
+        required: true
+        type: boolean
+        default: false
+      run_seeders:
+        description: "Run backend seeders after migration/reset."
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-homolog-stack-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-backend:
+    name: Build backend image
+    uses: Gabrimeireles/reusable-workflows/.github/workflows/docker-build.yml@11ba4e4ce332776501770f6a16f82489e45d1f30
+    with:
+      image_name: pricely-backend
+      dockerfile: ./backend/Dockerfile
+      context: ./backend
+      version_file: ""
+
+  build-web:
+    name: Build web image
+    uses: Gabrimeireles/reusable-workflows/.github/workflows/docker-build.yml@11ba4e4ce332776501770f6a16f82489e45d1f30
+    with:
+      image_name: pricely-web
+      dockerfile: ./web/Dockerfile
+      context: ./web
+      version_file: ""
+
+  deploy:
+    name: Deploy stack
+    needs: [build-backend, build-web]
+    uses: Gabrimeireles/reusable-workflows/.github/workflows/deploy-stack.yml@11ba4e4ce332776501770f6a16f82489e45d1f30
+    with:
+      project_name: pricely
+      environment_name: homolog
+      image_refs: >-
+        {"backend":"${{ needs.build-backend.outputs.image }}:${{ needs.build-backend.outputs.tag }}",
+         "web":"${{ needs.build-web.outputs.image }}:${{ needs.build-web.outputs.tag }}"}
+      reset_database: ${{ inputs.reset_database }}
+      run_seeders: ${{ inputs.run_seeders }}
+      use_tailscale: true
+    secrets:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      GHCR_PAT: ${{ secrets.GHCR_PAT }}
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+      COMPOSE_ENV_EXTRA: ${{ secrets.COMPOSE_ENV_EXTRA }}
+      ENV_FILE_1: ${{ secrets.BACKEND_ENV_FILE }}
+      ENV_FILE_2: ${{ secrets.WEB_ENV_FILE }}
