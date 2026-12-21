@@ -76,7 +76,8 @@ services:
       [
         "sh",
         "-lc",
-        "npm run db:generate && npm run db:migrate:deploy:safe && npm run db:seed && npm run start:dev",
+        # node_modules vive num volume que não acompanha o rebuild: reinstala quando o lockfile muda.
+        "h=$$(sha256sum package-lock.json); [ \"$$(cat node_modules/.lock-hash 2>/dev/null)\" = \"$$h\" ] || { npm ci --no-audit --no-fund && echo \"$$h\" > node_modules/.lock-hash; } && npm run db:generate && npm run db:migrate:deploy:safe && npm run db:seed && npm run start:dev",
       ]
     ports:
       - "3000:3000"
@@ -95,7 +96,8 @@ services:
     working_dir: /app
     environment:
       VITE_API_BASE_URL: http://localhost:3000
-    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]
+    # node_modules vive num volume que não acompanha o rebuild: reinstala quando o lockfile muda.
+    command: ["sh", "-lc", "h=$$(sha256sum package-lock.json); [ \"$$(cat node_modules/.lock-hash 2>/dev/null)\" = \"$$h\" ] || { npm ci --no-audit --no-fund && echo \"$$h\" > node_modules/.lock-hash; } && npm run dev -- --host 0.0.0.0 --port 5173"]
     ports:
       - "5173:5173"
     volumes:

@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   cross-browser:
-    runs-on: ubuntu-latest
+    # Playwright ainda não suporta ubuntu-latest (26.04); igual ao web-e2e do ci.yml.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: web
