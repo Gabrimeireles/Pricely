@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
 
 import { PublicLayout } from './public-shell';
 
@@ -26,44 +27,7 @@ const saveBrowserLocation = vi.fn();
 const savePostalCodeLocation = vi.fn();
 const previewLocationCoverage = vi.fn();
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    cityId: 'campinas-sp',
-    setCityId,
-    currentUser: null,
-    isAuthenticated: false,
-    isBootstrapping: false,
-    signOut: vi.fn(),
-    locationPreferences: [],
-    previewLocationCoverage,
-    saveBrowserLocation,
-    savePostalCodeLocation,
-    cities: [
-      {
-        id: 'campinas-sp',
-        name: 'Campinas',
-        stateCode: 'SP',
-        activeStoreCount: 0,
-        coverageStatus: 'collecting_data',
-        regionLabel: '0 estabelecimentos ativos',
-        status: 'pilot',
-        stores: [],
-        neighborhoods: [],
-      },
-      {
-        id: 'sao-paulo-sp',
-        name: 'Sao Paulo',
-        stateCode: 'SP',
-        activeStoreCount: 2,
-        coverageStatus: 'live',
-        regionLabel: '2 estabelecimentos ativos',
-        status: 'supported',
-        stores: [],
-        neighborhoods: [],
-      },
-    ],
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('@/app/theme-context', () => ({
   useTheme: () => ({
@@ -185,6 +149,44 @@ function renderPublicLayout() {
 
 describe('PublicLayout', () => {
   beforeEach(() => {
+    resetPricely({
+      accessToken: null,
+      cityId: 'campinas-sp',
+      setCityId,
+      currentUser: null,
+      isAuthenticated: false,
+      isBootstrapping: false,
+      locationPreferences: [],
+      previewLocationCoverage,
+      saveBrowserLocation,
+      savePostalCodeLocation,
+      cities: [
+        {
+          id: 'campinas-sp',
+          regionId: 'campinas-sp',
+          name: 'Campinas',
+          stateCode: 'SP',
+          activeStoreCount: 0,
+          coverageStatus: 'collecting_data',
+          regionLabel: '0 estabelecimentos ativos',
+          status: 'pilot',
+          stores: [],
+          neighborhoods: [],
+        },
+        {
+          id: 'sao-paulo-sp',
+          regionId: 'sao-paulo-sp',
+          name: 'Sao Paulo',
+          stateCode: 'SP',
+          activeStoreCount: 2,
+          coverageStatus: 'live',
+          regionLabel: '2 estabelecimentos ativos',
+          status: 'supported',
+          stores: [],
+          neighborhoods: [],
+        },
+      ],
+    });
     setCityId.mockReset();
     saveBrowserLocation.mockReset();
     savePostalCodeLocation.mockReset();

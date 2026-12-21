@@ -4,27 +4,33 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PricelyContextValue } from '@/app/pricely-context';
 import { ThemeProvider } from '@/app/theme-context';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
 
 import { dashboardRoute } from './dashboard';
 import { publicRoute } from './public';
 
-let pricelyState = {
-  accessToken: null as string | null,
-  currentUser: null as null | {
-    id: string;
-    email: string;
-    displayName: string;
-    role: 'customer' | 'admin';
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
+
+const adminSession: Partial<PricelyContextValue> = {
+  accessToken: 'token',
+  currentUser: {
+    id: 'admin-1',
+    email: 'admin@pricely.local',
+    displayName: 'Admin',
+    role: 'admin',
   },
-  isAuthenticated: false,
+  isAuthenticated: true,
 };
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    ...pricelyState,
+function arrangePricely(overrides: Partial<PricelyContextValue> = {}) {
+  resetPricely({
+    accessToken: null,
+    currentUser: null,
+    isAuthenticated: false,
     cities: [],
     lists: [],
     profile: {
@@ -39,10 +45,9 @@ vi.mock('@/app/pricely-context', () => ({
       billingEnabled: false,
       checkoutEnabled: false,
     },
-    signIn: vi.fn(),
-    signUp: vi.fn(),
-  }),
-}));
+    ...overrides,
+  });
+}
 
 vi.mock('@/app/api', async () => {
   const actual = await vi.importActual('@/app/api');
@@ -137,11 +142,7 @@ function renderRoute(initialEntry: string) {
 }
 
 beforeEach(() => {
-  pricelyState = {
-    accessToken: null,
-    currentUser: null,
-    isAuthenticated: false,
-  };
+  arrangePricely();
 });
 
 afterEach(() => {
@@ -169,16 +170,7 @@ describe('application routes', () => {
   });
 
   it('renders the admin receipts route registered in the dashboard navigation', async () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+    arrangePricely(adminSession);
 
     renderRoute('/dashboard/notas');
 
@@ -186,16 +178,7 @@ describe('application routes', () => {
   });
 
   it('renders the receipt audit deep link by receipt id', async () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+    arrangePricely(adminSession);
 
     renderRoute('/dashboard/nota/receipt-1');
 
@@ -204,16 +187,7 @@ describe('application routes', () => {
   });
 
   it('renders a custom route error instead of the React Router default page', () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+    arrangePricely(adminSession);
 
     renderRoute('/dashboard/rota-inexistente');
 

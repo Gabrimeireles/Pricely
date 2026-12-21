@@ -2,6 +2,11 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 
 import { PublicPricingService } from '../application/public-pricing.service';
 
+function parseOptionalFloat(raw: string | undefined): number | undefined {
+  const value = raw === undefined ? Number.NaN : Number.parseFloat(raw);
+  return Number.isNaN(value) ? undefined : value;
+}
+
 @Controller()
 export class PublicPricingController {
   constructor(private readonly publicPricingService: PublicPricingService) {}
@@ -20,9 +25,6 @@ export class PublicPricingController {
     @Query('longitude') longitudeRaw?: string,
     @Query('coverageRadiusKm') coverageRadiusKmRaw?: string,
   ) {
-    const latitude = latitudeRaw !== undefined ? parseFloat(latitudeRaw) : undefined;
-    const longitude = longitudeRaw !== undefined ? parseFloat(longitudeRaw) : undefined;
-    const coverageRadiusKm = coverageRadiusKmRaw !== undefined ? parseFloat(coverageRadiusKmRaw) : undefined;
 
     return this.publicPricingService.listRegionOffers(regionSlug, {
       query,
@@ -32,9 +34,9 @@ export class PublicPricingController {
       sort,
       page,
       pageSize,
-      latitude: isNaN(latitude!) ? undefined : latitude,
-      longitude: isNaN(longitude!) ? undefined : longitude,
-      coverageRadiusKm: isNaN(coverageRadiusKm!) ? undefined : coverageRadiusKm,
+      latitude: parseOptionalFloat(latitudeRaw),
+      longitude: parseOptionalFloat(longitudeRaw),
+      coverageRadiusKm: parseOptionalFloat(coverageRadiusKmRaw),
     });
   }
 

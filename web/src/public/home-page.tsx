@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -16,28 +15,23 @@ import { StatusBadge } from '@/components/design-system';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { OfferCard } from '@/components/shopper/offer-card';
-import { StoreMap, type StoreMapEstablishment } from '@/components/shopper/store-map';
+import { StoreMap } from '@/components/shopper/store-map';
 import { SectionTitle } from '@/components/shopper/section';
 import { StatCard } from '@/components/shopper/stat-card';
-import { fetchRegionOffers, previewLocationCoverage } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
-import type { Offer } from '@/app/shopper-data';
+import { useCoveragePreview, useRegionOffers } from '@/app/queries';
 
 import { useLocationCtx } from './shopper-shell';
-
-function priceStr(n: number) {
-  return `R$ ${n.toFixed(2).replace('.', ',')}`;
-}
 
 export function HomePage() {
   const navigate = useNavigate();
   const { city, radius, openCoverage } = useLocationCtx();
-  const { lists, cityId, cities, locationPreferences, accessToken } = usePricely();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [storeCount, setStoreCount] = useState(city.stores);
-  const [mapEstablishments, setMapEstablishments] = useState<StoreMapEstablishment[]>([]);
+  const { lists, cityId, locationPreferences } = usePricely();
+  const { offers } = useRegionOffers({ pageSize: 4, radius, useLocation: true });
+  const coverage = useCoveragePreview({ radius });
+  const mapEstablishments = coverage.establishments;
+  const storeCount = coverage.storeCount ?? city.stores;
 
-  const activeCity = cities.find((c) => c.id === cityId) ?? cities[0];
   const activeLocation = locationPreferences.find(
     (p) => p.isDefault && p.regionSlug === cityId,
   ) ?? null;
@@ -45,57 +39,7 @@ export function HomePage() {
     ? { lat: activeLocation.latitude, lng: activeLocation.longitude }
     : null;
 
-  useEffect(() => {
-    const regionSlug = cityId ?? cities[0]?.id;
-    if (!regionSlug) return;
-    fetchRegionOffers(regionSlug, {
-      pageSize: 4,
-      latitude: activeLocation?.latitude ?? undefined,
-      longitude: activeLocation?.longitude ?? undefined,
-      coverageRadiusKm: activeLocation?.latitude ? radius : undefined,
-    })
-      .then((r) => {
-        setOffers(
-          r.offers.slice(0, 4).map((o): Offer => ({
-            id: o.id,
-            title: o.displayName,
-            pack: o.packageLabel,
-            image: o.imageUrl ?? '',
-            store: o.storeName,
-            distance: '—',
-            price: priceStr(o.priceAmount),
-            save: o.savingsVsComparison != null ? priceStr(o.savingsVsComparison) : '',
-            trust: o.confidenceLevel,
-            score: o.confidenceLevel === 'high' ? 95 : o.confidenceLevel === 'medium' ? 75 : 50,
-          })),
-        );
-      })
-      .catch(() => {});
-  }, [cityId, cities, activeLocation?.latitude, activeLocation?.longitude, radius]);
 
-  useEffect(() => {
-    if (!activeCity || !accessToken) return;
-    previewLocationCoverage(accessToken, {
-      regionId: activeCity.regionId ?? activeCity.id,
-      latitude: activeLocation?.latitude ?? undefined,
-      longitude: activeLocation?.longitude ?? undefined,
-      coverageRadiusKm: radius,
-    })
-      .then((r) => {
-        const mapped = r.establishments.map((e) => ({
-          id: e.id,
-          brandName: e.brandName,
-          unitName: e.unitName,
-          neighborhood: e.neighborhood,
-          distanceKm: e.distanceKm,
-          latitude: e.latitude,
-          longitude: e.longitude,
-        }));
-        setMapEstablishments(mapped);
-        setStoreCount(mapped.length);
-      })
-      .catch(() => {});
-  }, [activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 
   const latestList = lists[0];
   const savings = latestList?.expectedSavings ?? 0;

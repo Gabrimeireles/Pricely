@@ -278,6 +278,7 @@ export function OptimizationResultPage() {
   }
   const storePlan = Array.from(storeMap.entries())
     .sort((a, b) => (a[1].distanceKm ?? 99) - (b[1].distanceKm ?? 99));
+  const lastStopDistanceKm = storePlan[storePlan.length - 1]?.[1].distanceKm;
 
   const distinctStoreCount = storeMap.size;
   const coveredCount = selectedSelections.length;
@@ -405,9 +406,7 @@ export function OptimizationResultPage() {
             <div className="font-heading text-[15px] font-bold">Plano de compras</div>
             <div className="mb-3 text-[12.5px] text-muted-foreground">
               {storePlan.length} {storePlan.length === 1 ? 'parada' : 'paradas'}
-              {storePlan.length > 0 && storePlan[storePlan.length - 1][1].distanceKm != null
-                ? ` · até ${storePlan[storePlan.length - 1][1].distanceKm!.toFixed(1)} km`
-                : ''}
+              {lastStopDistanceKm != null ? ` · até ${lastStopDistanceKm.toFixed(1)} km` : ''}
             </div>
             {storePlan.map(([name, info], i) => (
               <div key={name} className={`flex items-center gap-2.5 py-2.5 ${i ? 'border-t border-border' : ''}`}>

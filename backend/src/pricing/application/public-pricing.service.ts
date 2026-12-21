@@ -76,10 +76,11 @@ export class PublicPricingService {
 
     // Proximity filter: resolve establishments within coverageRadiusKm
     let nearbyEstablishmentIds: string[] | undefined;
+    const { latitude, longitude, coverageRadiusKm } = query;
     if (
-      query.latitude !== undefined &&
-      query.longitude !== undefined &&
-      query.coverageRadiusKm !== undefined
+      latitude !== undefined &&
+      longitude !== undefined &&
+      coverageRadiusKm !== undefined
     ) {
       const allEstablishments = await this.prisma.establishment.findMany({
         where: { regionId: region.id, isActive: true },
@@ -90,11 +91,11 @@ export class PublicPricingService {
         .filter(
           (e) =>
             this.distanceInKm(
-              query.latitude!,
-              query.longitude!,
+              latitude,
+              longitude,
               Number(e.latitude),
               Number(e.longitude),
-            ) <= query.coverageRadiusKm!,
+            ) <= coverageRadiusKm,
         )
         .map((e) => e.id);
       // If no establishments matched, use a sentinel so the query returns nothing
