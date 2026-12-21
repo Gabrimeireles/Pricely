@@ -83,6 +83,7 @@ services:
   web:
     build:
       context: ./web
+      target: build
     container_name: pricely-web
     depends_on:
       backend:
