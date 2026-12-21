@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type RefObject } from 'react';
+import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
   CheckCheck,
@@ -40,6 +40,7 @@ import {
   type UserNotificationResponse,
 } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
+import { useMountEffect } from '@/hooks/use-mount-effect';
 import { notificationsKey, useNotifications } from '@/app/queries';
 import { useTheme } from '@/app/theme-context';
 
@@ -136,22 +137,41 @@ function Sidebar() {
   );
 }
 
+function CloseOnOutsideClick({ containerRef, onClose }: { containerRef: RefObject<HTMLElement | null>; onClose: () => void }) {
+  useMountEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) onClose();
+    }
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  });
+  return null;
+}
+
+function SilentGpsSync({ onPosition }: { onPosition: (coords: GeolocationCoordinates) => void }) {
+  useMountEffect(() => {
+    if (gpsSyncedThisPageLoad || !navigator.geolocation || !navigator.permissions) return;
+    gpsSyncedThisPageLoad = true;
+    void navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+      if (status.state !== 'granted') return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => onPosition(pos.coords),
+        (error) => console.warn('GPS silencioso indisponível', error.message),
+        { enableHighAccuracy: false, maximumAge: 60_000, timeout: 5_000 },
+      );
+    });
+  });
+  return null;
+}
+
+let gpsSyncedThisPageLoad = false;
+
 function NotificationBell({ accessToken }: { accessToken: string | null }) {
   const notifications = useNotifications();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function onClickOutside(e: MouseEvent) {
-      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, [open]);
 
   const unread = notifications.filter((n) => !n.readAt).length;
   const markAllRead = () =>
@@ -179,6 +199,7 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
         )}
       </Button>
 
+      {open && <CloseOnOutsideClick containerRef={panelRef} onClose={() => setOpen(false)} />}
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -353,9 +374,6 @@ function regionToCity(r: { id: string; name: string; stateCode: string; activeSt
 
 function CEPInput({ onConfirm, onCancel }: { onConfirm: (cep: string) => void; onCancel: () => void }) {
   const [value, setValue] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { inputRef.current?.focus(); }, []);
 
   function formatCEP(raw: string) {
     const digits = raw.replace(/\D/g, '').slice(0, 8);
@@ -368,7 +386,7 @@ function CEPInput({ onConfirm, onCancel }: { onConfirm: (cep: string) => void; o
   return (
     <div className="mt-2 flex flex-col gap-3">
       <input
-        ref={inputRef}
+        autoFocus
         type="text"
         inputMode="numeric"
         placeholder="00000-000"
@@ -388,7 +406,6 @@ function CEPInput({ onConfirm, onCancel }: { onConfirm: (cep: string) => void; o
 }
 
 export function ShopperShell() {
-  const navigate = useNavigate();
   const location = useLocation();
   const {
     isAuthenticated,
@@ -402,30 +419,24 @@ export function ShopperShell() {
     setCityId,
   } = usePricely();
 
-  useEffect(() => {
-    if (isBootstrapping) return;
-    const isProtected = PROTECTED_PREFIXES.some((p) => location.pathname.startsWith(p));
-    if (!isAuthenticated && isProtected) {
-      navigate('/entrar', { replace: true });
-    }
-  }, [isAuthenticated, isBootstrapping, location.pathname, navigate]);
+  const mustSignIn =
+    !isBootstrapping && !isAuthenticated && PROTECTED_PREFIXES.some((p) => location.pathname.startsWith(p));
 
   const activeRegion = cities.find((c) => c.id === (cityId ?? cities[0]?.id)) ?? cities[0];
   const defaultCity = activeRegion ? regionToCity(activeRegion) : CITIES[0];
-  const [city, setCity] = useState<City>(defaultCity);
+  const city = defaultCity;
   const [radius, setRadius] = useState(5);
-
-  useEffect(() => {
-    if (activeRegion) setCity(regionToCity(activeRegion));
-  }, [activeRegion?.id, activeRegion?.activeStoreCount]);
 
   const activeLocation = locationPreferences.find(
     (p) => p.isDefault && p.regionSlug === cityId,
   ) ?? null;
 
-  useEffect(() => {
-    if (activeLocation?.coverageRadiusKm) setRadius(activeLocation.coverageRadiusKm);
-  }, [activeLocation?.coverageRadiusKm]);
+  const savedRadius = activeLocation?.coverageRadiusKm;
+  const [syncedRadius, setSyncedRadius] = useState(savedRadius);
+  if (savedRadius !== syncedRadius) {
+    setSyncedRadius(savedRadius);
+    if (savedRadius) setRadius(savedRadius);
+  }
 
   const [cityOpen, setCityOpen] = useState(false);
   const [coverageOpen, setCoverageOpen] = useState(false);
@@ -436,44 +447,31 @@ export function ShopperShell() {
     try { return sessionStorage.getItem('pricely_dismissed_loc_city'); } catch { return null; }
   });
 
-  // Prompt for city if none is set
-  useEffect(() => {
-    if (!isBootstrapping && isAuthenticated && !cityId && cities.length > 0) {
-      setCityOpen(true);
-    }
-  }, [isBootstrapping, isAuthenticated, cityId, cities.length]);
+  // Diálogos abrem quando a condição passa a valer (abrir de novo depende de ela cair e voltar).
+  const shouldPromptCity = !isBootstrapping && isAuthenticated && !cityId && cities.length > 0;
+  const [promptedCity, setPromptedCity] = useState(false);
+  if (shouldPromptCity !== promptedCity) {
+    setPromptedCity(shouldPromptCity);
+    if (shouldPromptCity) setCityOpen(true);
+  }
 
-  // Prompt for location permission only after preferences are fully loaded
-  useEffect(() => {
-    if (!locationPreferencesLoaded || !isAuthenticated || !cityId || activeLocation || dismissedForCity === cityId) return;
-    setLocationPromptOpen(true);
-  }, [locationPreferencesLoaded, isAuthenticated, cityId, activeLocation, dismissedForCity]);
+  const shouldPromptLocation =
+    locationPreferencesLoaded && isAuthenticated && Boolean(cityId) && !activeLocation && dismissedForCity !== cityId;
+  const [promptedLocation, setPromptedLocation] = useState(false);
+  if (shouldPromptLocation !== promptedLocation) {
+    setPromptedLocation(shouldPromptLocation);
+    if (shouldPromptLocation) setLocationPromptOpen(true);
+  }
 
-  // Silently detect GPS once per session to keep location and city in sync
-  const gpsDetectedRef = useRef(false);
-  useEffect(() => {
-    if (!isAuthenticated || isBootstrapping || !cityId) return;
-    if (gpsDetectedRef.current) return;
-    if (!navigator.geolocation || !navigator.permissions) return;
-    gpsDetectedRef.current = true;
-    void navigator.permissions.query({ name: 'geolocation' }).then((status) => {
-      if (status.state !== 'granted') return;
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void saveBrowserLocation({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            coverageRadiusKm: activeLocation?.coverageRadiusKm ?? radius,
-          });
-        },
-        () => {},
-        { enableHighAccuracy: false, maximumAge: 60_000, timeout: 5_000 },
-      );
+  const canSyncGps = isAuthenticated && !isBootstrapping && Boolean(cityId);
+  const syncGpsPosition = (coords: GeolocationCoordinates) =>
+    void saveBrowserLocation({
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      coverageRadiusKm: activeLocation?.coverageRadiusKm ?? radius,
     });
-  }, [isAuthenticated, isBootstrapping, cityId]);
 
   const handleCityPick = useCallback((c: City) => {
-    setCity(c);
     void setCityId(c.id);
   }, [setCityId]);
 
@@ -559,8 +557,11 @@ export function ShopperShell() {
     [city, radius, locationSource, postalCode, locationLabel, storeCount, handleCityPick, handleRadiusChange],
   );
 
+  if (mustSignIn) return <Navigate to="/entrar" replace />;
+
   return (
     <Ctx.Provider value={ctx}>
+      {canSyncGps && <SilentGpsSync onPosition={syncGpsPosition} />}
       <div className="flex h-screen overflow-hidden bg-background text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

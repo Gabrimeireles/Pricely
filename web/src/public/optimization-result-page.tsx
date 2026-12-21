@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import type { OptimizationModeId } from '@/app/types';
 import {
   AlertTriangleIcon,
@@ -143,22 +144,22 @@ export function OptimizationResultPage() {
   const { radius } = useLocationCtx();
   const { optimizationResults, loadLatestOptimization, runOptimization, preferredMode, locationPreferences, lists } = usePricely();
   const [open, setOpen] = useState(-1);
-  const [loading, setLoading] = useState(false);
   const [selectedMode, setSelectedMode] = useState<OptimizationModeId>(preferredMode);
 
-  useEffect(() => {
-    if (!listId) return;
-    if (!optimizationResults[listId]) {
-      setLoading(true);
-      void loadLatestOptimization(listId).finally(() => setLoading(false));
-    }
-  }, [listId]);
+  const latestQuery = useQuery({
+    queryKey: ['latest-optimization', listId],
+    queryFn: () => (listId ? loadLatestOptimization(listId) : null),
+    enabled: Boolean(listId) && !(listId && optimizationResults[listId]),
+    meta: { warnLabel: 'resultado mais recente indisponível' },
+  });
+  const [running, setRunning] = useState(false);
+  const loading = running || latestQuery.isFetching;
 
   const activeLocationPref = locationPreferences.find((p) => p.isDefault && p.latitude && p.longitude) ?? null;
 
   const handleRun = async (mode = selectedMode) => {
     if (!listId) return;
-    setLoading(true);
+    setRunning(true);
     try {
       await runOptimization(listId, mode, {
         coverageRadiusKm: radius,
@@ -167,7 +168,7 @@ export function OptimizationResultPage() {
     } catch {
       toast.error('Erro ao otimizar. Verifique se a lista tem itens e sua localização está configurada.');
     } finally {
-      setLoading(false);
+      setRunning(false);
     }
   };
 
