@@ -6,9 +6,6 @@ export type OptimizationModeId =
   | 'local_multi'
   | 'global_multi';
 
-export type FreshnessLevel = 'fresh' | 'aging' | 'stale';
-export type ConfidenceLevel = 'alta' | 'media' | 'baixa';
-
 export interface SupportedCity {
   id: string;
   regionId?: string;

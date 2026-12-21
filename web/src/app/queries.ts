@@ -150,10 +150,6 @@ export function useNotifications() {
 
 export const notificationPreferencesKey = (accessToken: string | null) => ['notification-preferences', accessToken] as const;
 
-export function useNotificationPreferences(enabled: boolean) {
-  return useNotificationPreferencesQuery(enabled).data ?? null;
-}
-
 export function useNotificationPreferencesQuery(enabled: boolean) {
   const { accessToken } = usePricely();
   return useQuery({
