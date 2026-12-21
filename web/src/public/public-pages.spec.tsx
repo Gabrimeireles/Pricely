@@ -9,10 +9,20 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
+import type { ProfileSnapshot } from '@/app/types';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
 
 import {
   CitiesPage,
@@ -30,17 +40,20 @@ const requestCityInclusion = vi.fn();
 const submitReceipt = vi.fn();
 
 const setCityId = vi.fn();
-const pricelyMockState = vi.hoisted(() => ({
-  isAuthenticated: true,
-  profileOverride: null as Record<string, unknown> | null,
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
+function arrangePricely({
+  isAuthenticated = true,
+  profileOverride = {},
+}: {
+  isAuthenticated?: boolean;
+  profileOverride?: Partial<ProfileSnapshot>;
+} = {}) {
+  resetPricely({
     accessToken: 'token',
     cityId: 'campinas-sp',
     setCityId,
-    currentUser: pricelyMockState.isAuthenticated
+    currentUser: isAuthenticated
       ? {
           id: 'user-1',
           email: 'cliente@pricely.local',
@@ -48,20 +61,22 @@ vi.mock('@/app/pricely-context', () => ({
           role: 'customer',
         }
       : null,
-    isAuthenticated: pricelyMockState.isAuthenticated,
+    isAuthenticated,
     isBootstrapping: false,
     profile: {
       listsCreated: 1,
       totalEstimatedSavings: 18.5,
+      receiptsShared: 0,
+      invalidPromotionReports: 0,
       entitlementPlan: 'free',
       entitlementStatus: 'active',
       availableOptimizationTokens: 1,
       monthlyFreeOptimizationTokens: 2,
       billingEnabled: false,
       checkoutEnabled: false,
-      ...pricelyMockState.profileOverride,
+      ...profileOverride,
     },
-    lists: pricelyMockState.isAuthenticated
+    lists: isAuthenticated
       ? [
           {
             id: 'list-1',
@@ -90,6 +105,7 @@ vi.mock('@/app/pricely-context', () => ({
     cities: [
       {
         id: 'campinas-sp',
+        regionId: 'campinas-sp',
         name: 'Campinas',
         stateCode: 'SP',
         activeStoreCount: 0,
@@ -101,6 +117,7 @@ vi.mock('@/app/pricely-context', () => ({
       },
       {
         id: 'sao-paulo-sp',
+        regionId: 'sao-paulo-sp',
         name: 'Sao Paulo',
         stateCode: 'SP',
         activeStoreCount: 2,
@@ -109,13 +126,11 @@ vi.mock('@/app/pricely-context', () => ({
         status: 'supported',
         stores: [
           {
-            id: 'store-1',
             name: 'Unidade Vila Mariana',
             neighborhood: 'Vila Mariana',
             offerCount: 10,
           },
           {
-            id: 'store-2',
             name: 'Unidade Pinheiros',
             neighborhood: 'Pinheiros',
             offerCount: 8,
@@ -124,8 +139,8 @@ vi.mock('@/app/pricely-context', () => ({
         neighborhoods: [],
       },
     ],
-  }),
-}));
+  });
+}
 
 vi.mock('@/app/api', async () => {
   const actual = await vi.importActual('@/app/api');
@@ -159,8 +174,7 @@ describe('public pages', () => {
     requestCityInclusion.mockReset();
     submitReceipt.mockReset();
     setCityId.mockReset();
-    pricelyMockState.isAuthenticated = true;
-    pricelyMockState.profileOverride = null;
+    arrangePricely();
   });
 
   afterEach(() => {
@@ -178,7 +192,7 @@ describe('public pages', () => {
     );
 
   it('uses action placeholders on logged-out home receipt and savings cards', async () => {
-    pricelyMockState.isAuthenticated = false;
+    arrangePricely({ isAuthenticated: false });
     fetchRegionOffers.mockResolvedValue({
       region: {
         id: 'campinas-sp',
@@ -276,12 +290,14 @@ describe('public pages', () => {
   });
 
   it('renders premium entitlement copy without free-plan messaging', () => {
-    pricelyMockState.profileOverride = {
-      entitlementPlan: 'premium',
-      availableOptimizationTokens: 999,
-      billingEnabled: false,
-      checkoutEnabled: false,
-    };
+    arrangePricely({
+      profileOverride: {
+        entitlementPlan: 'premium',
+        availableOptimizationTokens: 999,
+        billingEnabled: false,
+        checkoutEnabled: false,
+      },
+    });
 
     renderPublicPage(<ListsPage />);
 
@@ -627,14 +643,10 @@ describe('public pages', () => {
 
     renderPublicPage(<OffersPage />);
 
-    expect(
-      await screen.findByText('Feijao Carioca Camil 1kg'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Feijao Carioca Camil 1kg')).toBeTruthy();
     expect(screen.getAllByText('Feijao Carioca Camil 1kg')).toHaveLength(1);
     expect(screen.getByText('2 mercados')).toBeTruthy();
-    expect(
-      screen.getByText(/Menor preço em Unidade Santo Amaro/),
-    ).toBeTruthy();
+    expect(screen.getByText(/Menor preço em Unidade Santo Amaro/)).toBeTruthy();
     expect(screen.getByText('Outros mercados')).toBeTruthy();
     expect(screen.getAllByText(/Unidade Pinheiros/).length).toBeGreaterThan(0);
   });

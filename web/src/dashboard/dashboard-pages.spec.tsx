@@ -17,6 +17,8 @@ import {
   vi,
 } from 'vitest';
 
+import { resetPricely } from '@/test/pricely-mock';
+
 import {
   AdminCatalogPage,
   AdminEstablishmentsPage,
@@ -62,18 +64,7 @@ const monetaryPrivacyMockState = vi.hoisted(() => ({
   isMoneyVisible: true,
 }));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    accessToken: 'token',
-    currentUser: {
-      id: 'admin-1',
-      email: 'admin@pricely.local',
-      displayName: 'Admin',
-      role: 'admin',
-    },
-    lists: [],
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('@/app/monetary-privacy-context', () => ({
   useMonetaryPrivacy: () => ({
@@ -298,6 +289,16 @@ describe('Admin dashboard pages', () => {
   });
 
   beforeEach(() => {
+    resetPricely({
+      accessToken: 'token',
+      currentUser: {
+        id: 'admin-1',
+        email: 'admin@pricely.local',
+        displayName: 'Admin',
+        role: 'admin',
+      },
+      lists: [],
+    });
     fetchAdminMetrics.mockReset();
     fetchAdminPublicSearchMetrics.mockReset();
     fetchAdminQueueHealth.mockReset();

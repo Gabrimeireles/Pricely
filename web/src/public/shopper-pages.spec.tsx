@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ShopperData from '@/app/shopper-data';
+import { resetPricely } from '@/test/pricely-mock';
 
 const fetchRegionOffers = vi.fn();
 const fetchNotifications = vi.fn();
@@ -22,20 +23,7 @@ vi.mock('@/app/api', () => ({
   markAllNotificationsRead: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    accessToken: 'tok',
-    cityId: 'sao-paulo-sp',
-    cities: [{ id: 'sao-paulo-sp', name: 'São Paulo', stateCode: 'SP' }],
-    currentUser: { id: 'u1', email: 'c@p.local', displayName: 'Cliente Pricely', role: 'customer' },
-    isAuthenticated: true,
-    isBootstrapping: false,
-    lists: [],
-    locationPreferences: [],
-    locationPreferencesLoaded: true,
-    signOut: vi.fn(),
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('./shopper-shell', () => ({
   useLocationCtx: () => ({
@@ -83,6 +71,38 @@ function Wrapper({ children }: { children: React.ReactNode }) {
     </MemoryRouter>
   );
 }
+
+beforeEach(() => {
+  resetPricely({
+    accessToken: 'tok',
+    cityId: 'sao-paulo-sp',
+    cities: [
+      {
+        id: 'sao-paulo-sp',
+        regionId: 'sao-paulo-sp',
+        name: 'São Paulo',
+        stateCode: 'SP',
+        activeStoreCount: 0,
+        coverageStatus: 'live',
+        regionLabel: 'Capital',
+        status: 'supported',
+        stores: [],
+        neighborhoods: [],
+      },
+    ],
+    currentUser: {
+      id: 'u1',
+      email: 'c@p.local',
+      displayName: 'Cliente Pricely',
+      role: 'customer',
+    },
+    isAuthenticated: true,
+    isBootstrapping: false,
+    lists: [],
+    locationPreferences: [],
+    locationPreferencesLoaded: true,
+  });
+});
 
 afterEach(cleanup);
 

@@ -52,11 +52,6 @@
       "count": 1
     }
   },
-  "src/dashboard/dashboard-pages.spec.tsx": {
-    "pricely/shared-context-mock": {
-      "count": 1
-    }
-  },
   "src/dashboard/dashboard-pages.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -78,11 +73,6 @@
   },
   "src/hooks/use-mount-effect.ts": {
     "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/public/checklist-page.spec.tsx": {
-    "pricely/shared-context-mock": {
       "count": 1
     }
   },
@@ -113,11 +103,6 @@
       "count": 1
     }
   },
-  "src/public/optimization-page.spec.tsx": {
-    "pricely/shared-context-mock": {
-      "count": 1
-    }
-  },
   "src/public/optimization-result-page.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -126,11 +111,6 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/public/public-pages.spec.tsx": {
-    "pricely/shared-context-mock": {
       "count": 1
     }
   },
@@ -145,23 +125,8 @@
       "count": 2
     }
   },
-  "src/public/public-shell.spec.tsx": {
-    "pricely/shared-context-mock": {
-      "count": 1
-    }
-  },
-  "src/public/security.spec.tsx": {
-    "pricely/shared-context-mock": {
-      "count": 1
-    }
-  },
   "src/public/settings-page.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/public/shopper-pages.spec.tsx": {
-    "pricely/shared-context-mock": {
       "count": 1
     }
   },
@@ -184,11 +149,6 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/routes/app-router.spec.tsx": {
-    "pricely/shared-context-mock": {
       "count": 1
     }
   }

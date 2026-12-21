@@ -11,34 +11,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
+import { pricely, resetPricely } from '@/test/pricely-mock';
 
 import { OptimizationPage } from './public-pages';
 
 const runOptimization = vi.fn();
 const setPreferredMode = vi.fn();
 const loadLatestOptimization = vi.fn();
-let optimizationResults: Record<string, unknown> = {};
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    isAuthenticated: true,
-    isBootstrapping: false,
-    preferredMode: 'global_multi',
-    runOptimization,
-    setPreferredMode,
-    loadLatestOptimization,
-    optimizationResults,
-    lists: [
-      {
-        id: 'list-1',
-        name: 'Compra mensal',
-        cityId: 'sao-paulo-sp',
-        lastMode: 'global_multi',
-        items: [],
-      },
-    ],
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 function renderOptimizationPage() {
   return render(
@@ -57,7 +38,26 @@ describe('OptimizationPage', () => {
     runOptimization.mockReset();
     setPreferredMode.mockReset();
     loadLatestOptimization.mockReset();
-    optimizationResults = {};
+    resetPricely({
+      isAuthenticated: true,
+      isBootstrapping: false,
+      preferredMode: 'global_multi',
+      runOptimization,
+      setPreferredMode,
+      loadLatestOptimization,
+      optimizationResults: {},
+      lists: [
+        {
+          id: 'list-1',
+          name: 'Compra mensal',
+          cityId: 'sao-paulo-sp',
+          lastMode: 'global_multi',
+          updatedAt: '2026-04-28T12:00:00.000Z',
+          expectedSavings: 0,
+          items: [],
+        },
+      ],
+    });
   });
 
   afterEach(() => {
@@ -131,7 +131,7 @@ describe('OptimizationPage', () => {
   });
 
   it('loads the latest persisted result and renders shopper-facing PT-BR evidence copy', async () => {
-    optimizationResults = {
+    pricely.optimizationResults = {
       'list-1': {
         id: 'run-1',
         shoppingListId: 'list-1',
