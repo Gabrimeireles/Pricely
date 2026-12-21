@@ -135,7 +135,8 @@ jobs:
         run: npm run test
 
   web-e2e:
-    runs-on: ubuntu-latest
+    # Playwright ainda não suporta ubuntu-latest (26.04); fixe até atualizar o Playwright.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
