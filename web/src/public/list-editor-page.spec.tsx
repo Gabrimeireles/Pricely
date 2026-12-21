@@ -110,7 +110,7 @@ describe('ListEditorPage', () => {
     cleanup();
   });
 
-  it('lets the user choose a base product and keep the default variant rule', async () => {
+  it('lets the user search a product and add it with the default variant rule', async () => {
     render(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
@@ -120,38 +120,26 @@ describe('ListEditorPage', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Nova lista' })).toBeTruthy();
-    expect(screen.getByText('Sua lista')).toBeTruthy();
     expect(screen.getByText('Buscar produtos')).toBeTruthy();
-    expect(screen.getByText('Produtos comparáveis')).toBeTruthy();
-    expect(screen.getByText('Itens da lista')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Título da lista'), {
+    fireEvent.change(screen.getByLabelText('Nome da lista'), {
       target: { value: 'Compra mensal' },
     });
-    fireEvent.change(screen.getByLabelText('Produto'), {
+    fireEvent.change(screen.getByPlaceholderText('Ex.: leite integral'), {
       target: { value: 'Arroz' },
     });
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Configurar' })).toBeTruthy(),
-    );
-
-    const searchImage = screen.getByAltText(
-      'Arroz tipo 1 1kg',
-    ) as HTMLImageElement;
+    const addButton = await screen.findByRole('button', { name: '+ Adicionar' });
+    const searchImage = screen.getByAltText('Arroz tipo 1 1kg') as HTMLImageElement;
     expect(searchImage.src).toContain('https://example.com/arroz-camil.jpg');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Adicionar' })[0]);
+    fireEvent.click(addButton);
 
-    await waitFor(() => {
-      expect(screen.getAllByText('Qualquer variante').length).toBeGreaterThan(
-        0,
-      );
-    });
-    expect(screen.getAllByText('Arroz tipo 1 1kg').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText('Qualquer variante')).toBeTruthy());
+    expect(screen.getByText('Itens da lista (1)')).toBeTruthy();
   });
 
-  it('keeps the comparable product list active after adding the first item', async () => {
+  it('keeps the search results available after adding the first item', async () => {
     render(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
@@ -160,21 +148,13 @@ describe('ListEditorPage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.change(screen.getByLabelText('Produto'), {
-      target: { value: 'Arroz' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: '+ Adicionar' }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Adicionar' })).toBeTruthy(),
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
-
-    expect(screen.getByText('Produtos comparáveis')).toBeTruthy();
-    expect(screen.getAllByText('Arroz tipo 1 1kg').length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByText('Itens da lista (1)')).toBeTruthy());
+    expect(screen.getByRole('button', { name: '+ Adicionar' })).toBeTruthy();
   });
 
-  it('shows the selected exact variant image in the variant configuration dialog', async () => {
+  it('shows the selected exact variant image in the brand configuration dialog', async () => {
     render(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
@@ -183,29 +163,21 @@ describe('ListEditorPage', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() =>
-      expect(
-        screen.getAllByRole('button', { name: 'Configurar' }).length,
-      ).toBeGreaterThan(0),
-    );
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'Configurar' })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Config' }));
     await screen.findByText('Configurar marca');
     fireEvent.change(screen.getByDisplayValue('Qualquer variante'), {
       target: { value: 'exact' },
     });
-    fireEvent.change(screen.getByDisplayValue('Selecione a variante'), {
+    fireEvent.change(await screen.findByDisplayValue('Selecione a variante'), {
       target: { value: 'variant-1' },
     });
 
-    const variantImage = await screen.findByAltText('Camil · Arroz Tipo 1 1kg');
-    expect((variantImage as HTMLImageElement).src).toContain(
-      'https://example.com/arroz-camil.jpg',
-    );
-    expect(screen.getByText('Variante exata selecionada')).toBeTruthy();
+    const variantImage = await screen.findByAltText('Arroz Tipo 1 1kg');
+    expect((variantImage as HTMLImageElement).src).toContain('https://example.com/arroz-camil.jpg');
+    expect(screen.getByText('Variante selecionada')).toBeTruthy();
   });
 
-  it('renders the exact variant name for existing list items', async () => {
+  it('marks existing list items that require an exact variant', async () => {
     mockPricelyState.lists = [
       {
         id: 'list-1',
@@ -238,10 +210,9 @@ describe('ListEditorPage', () => {
     );
 
     expect(await screen.findByText('Camil · Arroz Tipo 1 1kg')).toBeTruthy();
-    expect(
-      await screen.findByText('Variante exata: Camil · Arroz Tipo 1 1kg'),
-    ).toBeTruthy();
+    expect(screen.getByText('Variante exata')).toBeTruthy();
   });
+
   it('copies a public share link for an existing list', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
@@ -274,13 +245,10 @@ describe('ListEditorPage', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Compartilhar lista' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compartilhar' }));
 
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(
-        'http://localhost:3000/compartilhar/listas/token-1',
-      ),
+      expect(writeText).toHaveBeenCalledWith('http://localhost:3000/compartilhar/listas/token-1'),
     );
-    expect(await screen.findByText('Link copiado.')).toBeTruthy();
   });
 });

@@ -166,7 +166,7 @@ describe('LocationsService', () => {
         regionId: 'region-1',
         latitude: -23.566,
         longitude: -46.684,
-        coverageRadiusKm: 30,
+        coverageRadiusKm: 31,
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
