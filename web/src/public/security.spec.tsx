@@ -2,25 +2,17 @@
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
 
 import { OfferDetailPage } from './public-pages';
 
 const fetchOfferDetail = vi.fn();
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    cityId: 'sao-paulo-sp',
-    setCityId: vi.fn(),
-    currentUser: null,
-    isAuthenticated: false,
-    isBootstrapping: false,
-    cities: [],
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('@/app/api', async () => {
   const actual = await vi.importActual('@/app/api');
@@ -31,6 +23,17 @@ vi.mock('@/app/api', async () => {
 });
 
 describe('public web security rendering', () => {
+  beforeEach(() => {
+    resetPricely({
+      accessToken: null,
+      cityId: 'sao-paulo-sp',
+      currentUser: null,
+      isAuthenticated: false,
+      isBootstrapping: false,
+      cities: [],
+    });
+  });
+
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
