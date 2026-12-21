@@ -19,6 +19,7 @@ import {
   TagsIcon,
   ZapIcon,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Toaster, toast } from 'sonner';
 
 import pricelyIcon from '@/assets/pricely-icon.png';
@@ -35,11 +36,11 @@ import {
 import { cn } from '@/lib/utils';
 import { CITIES, type City } from '@/app/shopper-data';
 import {
-  fetchNotifications,
   markAllNotificationsRead,
   type UserNotificationResponse,
 } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
+import { notificationsKey, useNotifications } from '@/app/queries';
 import { useTheme } from '@/app/theme-context';
 
 import { CityDialog, CoverageDialog, RadiusSelect } from '@/components/shopper/location-controls';
@@ -136,16 +137,10 @@ function Sidebar() {
 }
 
 function NotificationBell({ accessToken }: { accessToken: string | null }) {
-  const [notifications, setNotifications] = useState<UserNotificationResponse[]>([]);
+  const notifications = useNotifications();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    fetchNotifications(accessToken)
-      .then(setNotifications)
-      .catch((error: unknown) => console.warn('notificações: falha ao carregar', error));
-  }, [accessToken]);
 
   useEffect(() => {
     if (!open) return;
@@ -159,7 +154,10 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
   }, [open]);
 
   const unread = notifications.filter((n) => !n.readAt).length;
-  const markAllRead = () => setNotifications((ns) => ns.map((n) => ({ ...n, readAt: new Date().toISOString() })));
+  const markAllRead = () =>
+    queryClient.setQueryData<UserNotificationResponse[]>(notificationsKey(accessToken), (ns) =>
+      ns?.map((n) => ({ ...n, readAt: new Date().toISOString() })),
+    );
 
   function handleOpen() {
     setOpen((v) => !v);

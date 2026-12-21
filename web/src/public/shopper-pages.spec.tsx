@@ -1,20 +1,23 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ShopperData from '@/app/shopper-data';
 import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
-const fetchRegionOffers = vi.fn();
-const fetchNotifications = vi.fn();
-const previewLocationCoverage = vi.fn().mockResolvedValue({
-  regionId: 'sao-paulo-sp',
-  coverageRadiusKm: 5,
-  activeEstablishmentCount: 0,
-  fallbackUsed: false,
-  establishments: [],
-});
+const { fetchRegionOffers, fetchNotifications, previewLocationCoverage } = vi.hoisted(() => ({
+  fetchRegionOffers: vi.fn(),
+  fetchNotifications: vi.fn(),
+  previewLocationCoverage: vi.fn().mockResolvedValue({
+    regionId: 'sao-paulo-sp',
+    coverageRadiusKm: 5,
+    activeEstablishmentCount: 0,
+    fallbackUsed: false,
+    establishments: [],
+  }),
+}));
 
 vi.mock('@/app/api', () => ({
   fetchRegionOffers,
@@ -64,11 +67,13 @@ const offersResponse = {
 
 function Wrapper({ children }: { children: React.ReactNode }) {
   return (
-    <MemoryRouter>
-      <Routes>
-        <Route path="*" element={<>{children}</>} />
-      </Routes>
-    </MemoryRouter>
+    <TestQueryProvider>
+      <MemoryRouter>
+        <Routes>
+          <Route path="*" element={<>{children}</>} />
+        </Routes>
+      </MemoryRouter>
+    </TestQueryProvider>
   );
 }
 
@@ -151,6 +156,22 @@ describe('OffersPage', () => {
     const { OffersPage } = await import('./offers-page');
     render(<OffersPage />, { wrapper: Wrapper });
     await waitFor(() => screen.getByText('Grãos'));
+  });
+
+  it('keeps every category chip after filtering by one category', async () => {
+    fetchRegionOffers.mockImplementation((_slug: string, params: { category?: string }) =>
+      Promise.resolve({
+        ...offersResponse,
+        filters: { ...offersResponse.filters, categories: params.category ? [params.category] : ['Grãos', 'Laticínios'] },
+      }),
+    );
+    const { OffersPage } = await import('./offers-page');
+    render(<OffersPage />, { wrapper: Wrapper });
+    fireEvent.click(await screen.findByRole('button', { name: 'Laticínios' }));
+    await waitFor(() =>
+      expect(fetchRegionOffers).toHaveBeenCalledWith('sao-paulo-sp', expect.objectContaining({ category: 'Laticínios' })),
+    );
+    expect(screen.getByRole('button', { name: 'Grãos' })).toBeTruthy();
   });
 });
 

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { CheckCircle2Icon, MapPinIcon } from 'lucide-react';
 
 import { StatusBadge } from '@/components/design-system';
@@ -18,11 +17,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { previewLocationCoverage } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
+import { useCoveragePreview } from '@/app/queries';
 import { CITIES, RADII, type City } from '@/app/shopper-data';
 
-import { StoreMap, type StoreMapEstablishment } from './store-map';
+import { StoreMap } from './store-map';
 
 export function RadiusSelect({
   radius,
@@ -120,11 +119,11 @@ export function CoverageDialog({
   city: City;
   radius: number;
 }) {
-  const { locationPreferences, accessToken, cityId, cities } = usePricely();
-  const [establishments, setEstablishments] = useState<StoreMapEstablishment[]>([]);
-  const [storeCount, setStoreCount] = useState(city.stores);
+  const { locationPreferences, cityId } = usePricely();
+  const coverage = useCoveragePreview({ radius, enabled: open });
+  const { establishments } = coverage;
+  const storeCount = coverage.storeCount ?? city.stores;
 
-  const activeCity = cities.find((c) => c.id === cityId) ?? cities[0];
   const activeLocation = locationPreferences.find(
     (p) => p.isDefault && p.regionSlug === cityId,
   ) ?? null;
@@ -132,30 +131,6 @@ export function CoverageDialog({
     ? { lat: activeLocation.latitude, lng: activeLocation.longitude }
     : null;
 
-  useEffect(() => {
-    if (!open || !activeCity || !accessToken) return;
-    previewLocationCoverage(accessToken, {
-      regionId: activeCity.regionId ?? activeCity.id,
-      latitude: activeLocation?.latitude ?? undefined,
-      longitude: activeLocation?.longitude ?? undefined,
-      coverageRadiusKm: radius,
-    })
-      .then((r) => {
-        setStoreCount(r.activeEstablishmentCount);
-        setEstablishments(
-          r.establishments.map((e) => ({
-            id: e.id,
-            brandName: e.brandName,
-            unitName: e.unitName,
-            neighborhood: e.neighborhood,
-            distanceKm: e.distanceKm,
-            latitude: e.latitude,
-            longitude: e.longitude,
-          })),
-        );
-      })
-      .catch((error: unknown) => console.warn('localização: prévia de lojas no raio indisponível', error));
-  }, [open, activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
