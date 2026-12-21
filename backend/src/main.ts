@@ -1,4 +1,5 @@
 import './tracing';
+import compression from 'compression';
 import { config as loadEnv } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
@@ -52,6 +53,9 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, {
     bufferLogs: true,
   });
+
+  // JSON de listagem passa de 1 KB fácil (ofertas: ~29 KB); compressão só acima de 1 KB.
+  app.use(compression({ threshold: 1024 }));
 
   app.enableCors({
     origin: getCorsOrigins(),
