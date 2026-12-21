@@ -145,8 +145,8 @@ const dashboardChildren: RouteObject[] = [
   {
     path: 'ofertas',
     lazy: async () => {
-      const { AdminOffersPage } = await import('@/dashboard/dashboard-pages');
-      return { Component: AdminOffersPage };
+      const { AdminPricesPage } = await import('@/dashboard/dashboard-pages');
+      return { Component: AdminPricesPage };
     },
   },
   {
@@ -196,8 +196,8 @@ const dashboardChildren: RouteObject[] = [
   {
     path: 'precos',
     lazy: async () => {
-      const { AdminOffersPage } = await import('@/dashboard/dashboard-pages');
-      return { Component: AdminOffersPage };
+      const { AdminPricesPage } = await import('@/dashboard/dashboard-pages');
+      return { Component: AdminPricesPage };
     },
   },
   {

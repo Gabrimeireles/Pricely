@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/components/design-system/index.ts", "src/hooks/use-mount-effect.ts"],
+  "ignore": ["src/components/ui/**"],
+  "ignoreExportsUsedInFile": true
+}

@@ -3599,7 +3599,6 @@ export function AdminEstablishmentsPage() {
   );
 }
 
-export const AdminOffersPage = AdminPricesPage;
 
 function adminUserLocationLabel(user: AdminUserResponse) {
   if (!user.preferredRegion) {

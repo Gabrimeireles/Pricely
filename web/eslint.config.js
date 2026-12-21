@@ -1,6 +1,27 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import agentBans from './eslint.agent-bans.mjs';
+import reactHooks from 'eslint-plugin-react-hooks';
+
+// Mock parcial de usePricely quebrou 12 testes quando o contexto cresceu (#485).
+const sharedPricelyMock = {
+  meta: {
+    type: 'problem',
+    messages: {
+      useShared:
+        "Mock do contexto Pricely à mão banido: use vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock')) e resetPricely({...}) no beforeEach. O mock compartilhado é tipado e quebra no build quando o contexto muda.",
+    },
+  },
+  create: (context) => ({
+    "CallExpression[callee.object.name='vi'][callee.property.name='mock']"(node) {
+      const [target, factory] = node.arguments;
+      if (target?.value !== '@/app/pricely-context') return;
+      if (factory?.body?.type === 'ImportExpression') return;
+      context.report({ node, messageId: 'useShared' });
+    },
+  }),
+};
 
 export default tseslint.config(
   {
@@ -32,5 +53,16 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    ...reactHooks.configs.flat.recommended,
+    files: ['src/**/*.{ts,tsx}'],
+    rules: { ...reactHooks.configs.flat.recommended.rules, 'react-hooks/exhaustive-deps': 'error' },
+  },
+  ...agentBans,
+  {
+    files: ['src/**/*.spec.{ts,tsx}'],
+    plugins: { pricely: { rules: { 'shared-context-mock': sharedPricelyMock } } },
+    rules: { 'pricely/shared-context-mock': 'error' },
   },
 );
