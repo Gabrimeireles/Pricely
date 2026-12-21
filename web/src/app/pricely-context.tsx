@@ -65,7 +65,7 @@ type SessionUser = {
   role: 'customer' | 'admin';
 };
 
-interface PricelyContextValue {
+export interface PricelyContextValue {
   accessToken: string | null;
   cityId: string | null;
   setCityId: (cityId: string) => Promise<void>;

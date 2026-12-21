@@ -10,38 +10,11 @@ import {
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { pricely, resetPricely } from '@/test/pricely-mock';
+
 import { ListEditorPage } from './list-editor-page';
 
-const saveList = vi.fn();
-const shareList = vi.fn();
-
-const mockPricelyState = {
-  accessToken: 'token',
-  cityId: 'sao-paulo-sp',
-  cities: [
-    {
-      id: 'sao-paulo-sp',
-      name: 'Sao Paulo',
-      stateCode: 'SP',
-      activeStoreCount: 1,
-      coverageStatus: 'live',
-      regionLabel: '1 estabelecimentos ativos',
-      status: 'supported',
-      stores: [],
-      neighborhoods: [],
-    },
-  ],
-  lists: [] as Array<Record<string, unknown>>,
-  preferredMode: 'global_multi',
-  saveList,
-  shareList,
-  isAuthenticated: true,
-  isBootstrapping: false,
-};
-
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => mockPricelyState,
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('@/app/api', () => ({
   searchCatalogProducts: vi.fn(async () => [
@@ -95,14 +68,14 @@ vi.mock('@/app/api', () => ({
 
 describe('ListEditorPage', () => {
   beforeEach(() => {
-    saveList.mockReset();
-    shareList.mockReset();
-    saveList.mockResolvedValue({ id: 'list-1' });
-    shareList.mockResolvedValue({
-      id: 'list-1',
-      shareUrl: 'http://localhost:3000/compartilhar/listas/token-1',
+    resetPricely({
+      accessToken: 'token',
+      saveList: vi.fn().mockResolvedValue({ id: 'list-1' }),
+      shareList: vi.fn().mockResolvedValue({
+        id: 'list-1',
+        shareUrl: 'http://localhost:3000/compartilhar/listas/token-1',
+      }),
     });
-    mockPricelyState.lists = [];
   });
 
   afterEach(() => {
@@ -178,12 +151,14 @@ describe('ListEditorPage', () => {
   });
 
   it('marks existing list items that require an exact variant', async () => {
-    mockPricelyState.lists = [
+    pricely.lists = [
       {
         id: 'list-1',
         name: 'Compra mensal',
         cityId: 'sao-paulo-sp',
         lastMode: 'global_multi',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        expectedSavings: 0,
         items: [
           {
             id: 'item-1',
@@ -196,6 +171,7 @@ describe('ListEditorPage', () => {
             quantity: 1,
             unitLabel: 'un',
             purchaseStatus: 'pending',
+            status: 'resolved',
           },
         ],
       },
@@ -219,12 +195,14 @@ describe('ListEditorPage', () => {
       configurable: true,
       value: { writeText },
     });
-    mockPricelyState.lists = [
+    pricely.lists = [
       {
         id: 'list-1',
         name: 'Compra mensal',
         cityId: 'sao-paulo-sp',
         lastMode: 'global_multi',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        expectedSavings: 0,
         items: [
           {
             id: 'item-1',
@@ -232,6 +210,7 @@ describe('ListEditorPage', () => {
             quantity: 1,
             unitLabel: 'un',
             purchaseStatus: 'pending',
+            status: 'resolved',
           },
         ],
       },

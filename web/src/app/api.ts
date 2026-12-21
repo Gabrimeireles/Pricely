@@ -1129,14 +1129,6 @@ export async function fetchShoppingLists(token: string) {
   return apiFetch<ShoppingListApiResponse[]>('/shopping-lists', {}, token);
 }
 
-export async function fetchShoppingList(token: string, listId: string) {
-  return apiFetch<ShoppingListApiResponse>(
-    `/shopping-lists/${listId}`,
-    {},
-    token,
-  );
-}
-
 export async function fetchSharedShoppingList(shareToken: string) {
   return apiFetch<ShoppingListApiResponse>(
     `/shopping-lists/shared/${encodeURIComponent(shareToken)}`,
@@ -1673,23 +1665,6 @@ export async function deleteAdminProduct(token: string, id: string) {
     `/admin/catalog-products/${id}`,
     {
       method: 'DELETE',
-    },
-    token,
-  );
-}
-
-export async function uploadAdminProductImage(
-  token: string,
-  id: string,
-  file: File,
-) {
-  const formData = new FormData();
-  formData.append('file', file);
-  return apiFetch<AdminProductResponse>(
-    `/admin/catalog-products/${id}/image`,
-    {
-      method: 'POST',
-      body: formData,
     },
     token,
   );

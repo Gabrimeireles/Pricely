@@ -3,7 +3,7 @@ import {
   AdminEstablishmentsPage,
   AdminCatalogPage,
   AdminListsPage,
-  AdminOffersPage,
+  AdminPricesPage,
   AdminOverviewPage,
   AdminQueueDetailPage,
   AdminQueuePage,
@@ -37,7 +37,7 @@ export const dashboardRoute = {
     },
     {
       path: 'ofertas',
-      element: <AdminOffersPage />,
+      element: <AdminPricesPage />,
     },
     {
       path: 'listas',
@@ -65,7 +65,7 @@ export const dashboardRoute = {
     },
     {
       path: 'precos',
-      element: <AdminOffersPage />,
+      element: <AdminPricesPage />,
     },
     {
       path: 'catalogo',

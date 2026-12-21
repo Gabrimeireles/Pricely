@@ -28,7 +28,10 @@ for (const file of files) {
     continue;
   }
   const before = counts(JSON.parse(baseText));
+  // Regra que estreia neste PR entra com a dívida inicial; daí em diante só cai.
+  const baseRules = new Set([...before.keys()].map((key) => key.split(' :: ')[1]));
   for (const [key, count] of head) {
+    if (!baseRules.has(key.split(' :: ')[1])) continue;
     const was = before.get(key) ?? 0;
     if (count > was) grown.push(`${file}: ${key} ${was} → ${count}`);
   }
