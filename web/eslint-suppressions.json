@@ -14,16 +14,5 @@
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
-  },
-  "src/public/shopper-shell.tsx": {
-    "no-restricted-syntax": {
-      "count": 8
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 4
-    }
   }
 }
