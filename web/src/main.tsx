@@ -9,7 +9,10 @@ import { TooltipProvider } from './components/ui/tooltip';
 import './index.css';
 import { appRouter } from './routes/app-router';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('index.html sem #root: o app não tem onde montar.');
+
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ThemeProvider>
       <TooltipProvider>

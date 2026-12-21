@@ -1,12 +1,2 @@
 {
-  "src/pricing/api/public-pricing.controller.ts": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "src/pricing/application/public-pricing.service.ts": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  }
 }

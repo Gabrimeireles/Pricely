@@ -19,7 +19,7 @@ import {
   TagsIcon,
   ZapIcon,
 } from 'lucide-react';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 
 import pricelyIcon from '@/assets/pricely-icon.png';
 import { StatusBadge } from '@/components/design-system';
@@ -142,7 +142,9 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
 
   useEffect(() => {
     if (!accessToken) return;
-    fetchNotifications(accessToken).then(setNotifications).catch(() => {});
+    fetchNotifications(accessToken)
+      .then(setNotifications)
+      .catch((error: unknown) => console.warn('notificações: falha ao carregar', error));
   }, [accessToken]);
 
   useEffect(() => {
@@ -157,13 +159,14 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
   }, [open]);
 
   const unread = notifications.filter((n) => !n.readAt).length;
+  const markAllRead = () => setNotifications((ns) => ns.map((n) => ({ ...n, readAt: new Date().toISOString() })));
 
   function handleOpen() {
     setOpen((v) => !v);
     if (!open && unread > 0 && accessToken) {
       markAllNotificationsRead(accessToken)
-        .then(() => setNotifications((ns) => ns.map((n) => ({ ...n, readAt: new Date().toISOString() }))))
-        .catch(() => {});
+        .then(markAllRead)
+        .catch(() => toast.error('Não foi possível marcar as notificações como lidas.'));
     }
   }
 
@@ -188,8 +191,8 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
                 onClick={() => {
                   if (accessToken) {
                     markAllNotificationsRead(accessToken)
-                      .then(() => setNotifications((ns) => ns.map((n) => ({ ...n, readAt: new Date().toISOString() }))))
-                      .catch(() => {});
+                      .then(markAllRead)
+                      .catch(() => toast.error('Não foi possível marcar as notificações como lidas.'));
                   }
                 }}
                 className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"

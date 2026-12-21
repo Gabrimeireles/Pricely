@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { CheckCircle2Icon, MapPinIcon, SearchIcon, ShieldCheckIcon, XIcon } from 'lucide-react';
 
 import { StatusBadge } from '@/components/design-system';
@@ -107,8 +108,8 @@ export function OffersPage() {
     fetchRegionOffers(regionSlug, {
       pageSize: 100,
       category: cat !== 'Todas' ? cat : undefined,
-      latitude: useLocationFilter ? activeLocation!.latitude! : undefined,
-      longitude: useLocationFilter ? activeLocation!.longitude! : undefined,
+      latitude: useLocationFilter ? activeLocation?.latitude ?? undefined : undefined,
+      longitude: useLocationFilter ? activeLocation?.longitude ?? undefined : undefined,
       coverageRadiusKm: useLocationFilter ? radius : undefined,
     })
       .then((r) => {
@@ -131,7 +132,9 @@ export function OffersPage() {
           setCategories(r.filters.categories);
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!controller.signal.aborted) toast.error('Não foi possível carregar as ofertas.');
+      })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });

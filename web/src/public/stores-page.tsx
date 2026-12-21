@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircleIcon, ChevronRightIcon, MapPinIcon, StoreIcon } from 'lucide-react';
 
@@ -55,7 +56,7 @@ export function StoresPage() {
           })),
         );
       })
-      .catch(() => {})
+      .catch(() => toast.error('Não foi possível carregar as lojas da sua região.'))
       .finally(() => setLoading(false));
   }, [activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 

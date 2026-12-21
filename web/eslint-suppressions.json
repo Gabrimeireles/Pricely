@@ -33,7 +33,7 @@
   },
   "src/components/shopper/location-controls.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -81,11 +81,6 @@
       "count": 1
     }
   },
-  "src/main.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/public/checklist-page.spec.tsx": {
     "pricely/shared-context-mock": {
       "count": 1
@@ -93,7 +88,7 @@
   },
   "src/public/home-page.tsx": {
     "no-restricted-syntax": {
-      "count": 4
+      "count": 2
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -109,7 +104,7 @@
   },
   "src/public/offers-page.tsx": {
     "no-restricted-syntax": {
-      "count": 6
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -125,7 +120,7 @@
   },
   "src/public/optimization-result-page.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -141,7 +136,7 @@
   },
   "src/public/public-pages.tsx": {
     "no-restricted-syntax": {
-      "count": 10
+      "count": 9
     },
     "react-hooks/purity": {
       "count": 1
@@ -172,7 +167,7 @@
   },
   "src/public/shopper-shell.tsx": {
     "no-restricted-syntax": {
-      "count": 12
+      "count": 9
     },
     "react-hooks/exhaustive-deps": {
       "count": 2
@@ -183,7 +178,7 @@
   },
   "src/public/stores-page.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 1

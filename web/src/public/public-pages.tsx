@@ -5962,11 +5962,11 @@ export function OptimizationPage() {
                       disabled={'onClick' in action && isSharingResult}
                       key={action.title}
                       onClick={'onClick' in action ? action.onClick : undefined}
-                      asChild={'to' in action}
+                      asChild={Boolean(action.to)}
                       variant="ghost"
                     >
-                      {'to' in action ? (
-                      <Link to={action.to!}>
+                      {action.to ? (
+                      <Link to={action.to}>
                         <action.icon className="size-4 shrink-0" />
                         <span className="grid gap-0.5">
                           <span className="font-medium">{action.title}</span>

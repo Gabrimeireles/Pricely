@@ -70,7 +70,7 @@ export function HomePage() {
           })),
         );
       })
-      .catch(() => {});
+      .catch((error: unknown) => console.warn('home: ofertas em destaque indisponíveis', error));
   }, [cityId, cities, activeLocation?.latitude, activeLocation?.longitude, radius]);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ export function HomePage() {
         setMapEstablishments(mapped);
         setStoreCount(mapped.length);
       })
-      .catch(() => {});
+      .catch((error: unknown) => console.warn('home: prévia de cobertura indisponível', error));
   }, [activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 
   const latestList = lists[0];

@@ -154,7 +154,7 @@ export function CoverageDialog({
           })),
         );
       })
-      .catch(() => {});
+      .catch((error: unknown) => console.warn('localização: prévia de lojas no raio indisponível', error));
   }, [open, activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 
   return (
