@@ -203,7 +203,6 @@ type RegionOffersApiResponse = {
   activeEstablishmentCount: number;
   offerCoverageStatus: 'live' | 'collecting_data';
   offers: RegionalOfferApiResponse[];
-  groupedOffers?: RegionalOfferGroupApiResponse[];
   pagination?: {
     page: number;
     pageSize: number;
@@ -240,26 +239,6 @@ type RegionalOfferApiResponse = {
   storeName: string;
   neighborhood: string;
   confidenceLevel: 'high' | 'medium' | 'low';
-};
-
-type RegionalOfferGroupApiResponse = {
-  id: string;
-  catalogProductId: string;
-  productVariantId: string;
-  productName: string;
-  category?: string;
-  variantName?: string;
-  imageUrl?: string;
-  packageLabel: string;
-  bestOffer: RegionalOfferApiResponse;
-  alternativeOffers: RegionalOfferApiResponse[];
-  offers: RegionalOfferApiResponse[];
-  establishmentCount: number;
-  cheapestPriceAmount: number;
-  secondCheapestPriceAmount?: number;
-  savingsVsSecondCheapest?: number;
-  averagePriceAmount: number;
-  highestPriceAmount: number;
 };
 
 type CatalogProductSearchResponse = {

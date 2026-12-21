@@ -134,31 +134,6 @@ describe('PublicPricingService', () => {
           promotionalPriceAmount: 15.9,
         }),
       ],
-      groupedOffers: [
-        expect.objectContaining({
-          id: 'variant-1',
-          productVariantId: 'variant-1',
-          productName: 'Cafe torrado',
-          category: 'mercearia',
-          variantName: 'Cafe 500g',
-          establishmentCount: 1,
-          cheapestPriceAmount: 15.9,
-          averagePriceAmount: 15.9,
-          highestPriceAmount: 15.9,
-          bestOffer: expect.objectContaining({
-            id: 'offer-1',
-            category: 'mercearia',
-            storeName: 'Mercado Centro',
-          }),
-          alternativeOffers: [],
-          offers: [
-            expect.objectContaining({
-              id: 'offer-1',
-              storeName: 'Mercado Centro',
-            }),
-          ],
-        }),
-      ],
       pagination: {
         page: 1,
         pageSize: 24,
@@ -412,8 +387,9 @@ describe('PublicPricingService', () => {
       hasPreviousPage: true,
       hasNextPage: true,
     });
-    expect(result.groupedOffers).toHaveLength(1);
-    expect(result.groupedOffers[0].variantName).toBe('Cafe 500g');
+    // Payload enxuto: os grupos só decidem a paginação, não vão na resposta.
+    expect(result).not.toHaveProperty('groupedOffers');
+    expect(result.offers[0].variantName).toBe('Cafe 500g');
     expect(result.offers).toHaveLength(1);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({

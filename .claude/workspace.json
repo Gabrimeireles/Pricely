@@ -4,5 +4,18 @@
     "why": "Produção com usuários; API, Postgres (Prisma), Redis/BullMQ no caminho crítico; requisições falhando sem causa visível já aconteceram.",
     "how": "backend/src/instrumentation.ts: OpenTelemetry (http, express, nest, pino, ioredis, Prisma) -> OTLP. trace_id/span_id em todo log do nestjs-pino, com ou sem collector. RED: http_server_request_duration_seconds por http_route/status.",
     "next": "Nível 5: alertas de sintoma (erro > 5% por 5m, p95 > alvo por 10m) no Alertmanager; antes disso, um collector acessível em homolog/produção (OTEL_EXPORTER_OTLP_ENDPOINT)."
+  },
+  "perf": [
+    "compression",
+    "static-cache-immutable",
+    "route-code-splitting",
+    "pagination",
+    "n+1",
+    "otel-tracing",
+    "only-needed-fields"
+  ],
+  "perfBaseline": {
+    "web": "Slow 4G + CPU 4x, home: FCP mediana 3352ms -> 1372ms e transferência 714KB -> 246KB com gzip no nginx (2026-12-21)",
+    "api": "seed: todas as rotas < 25ms; queries por request constantes com 1 e 11 listas (sem N+1); /regions/:slug/offers 97.7KB -> 28.8KB sem groupedOffers"
   }
 }
