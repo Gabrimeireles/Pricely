@@ -55,3 +55,9 @@ override.tf.json
 
 # Local task automation artifacts
 .tmp-task-issues.json
+
+# Prova de funcionamento (scripts/proof.sh)
+.proof/
+# Objetivo do loop (skill goal)
+.claude/goal.json
+.claude/goal.state.json

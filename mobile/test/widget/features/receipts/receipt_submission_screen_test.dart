@@ -14,6 +14,8 @@ import 'package:pricely_mobile/features/shared/data/pricely_backend_gateway.dart
 
 import '../../../support/in_memory_key_value_store.dart';
 
+import '../../../support/proof_screenshot.dart';
+
 Map<String, dynamic> _profilePayload() => <String, dynamic>{
       'id': 'user-1',
       'email': 'c@pricely.app',
@@ -131,6 +133,7 @@ void main() {
     expect(find.textContaining('em validacao'), findsOneWidget);
     expect(find.textContaining('Baixa confianca: Leite'), findsOneWidget);
     expect(find.text('Atualizar andamento'), findsOneWidget);
+    await proofScreenshot(tester, 'nota-enviada-aguardando-liberacao');
   });
 
   testWidgets('refresh updates submission from waiting_manual_release to queued', (tester) async {
@@ -203,6 +206,7 @@ void main() {
 
     expect(refreshCalled, isTrue);
     expect(find.textContaining('liberada para processamento'), findsOneWidget);
+    await proofScreenshot(tester, 'nota-atualizada-na-fila');
   });
 
   testWidgets('shows error message when submission fails', (tester) async {
@@ -245,5 +249,6 @@ void main() {
       find.textContaining('Nao foi possivel processar o recibo agora.'),
       findsOneWidget,
     );
+    await proofScreenshot(tester, 'nota-erro-envio');
   });
 }
