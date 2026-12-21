@@ -1,18 +1,4 @@
 {
-  "src/app/pricely-context.tsx": {
-    "no-restricted-syntax": {
-      "count": 5
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/immutability": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
   "src/dashboard/dashboard-pages.tsx": {
     "no-restricted-syntax": {
       "count": 1
