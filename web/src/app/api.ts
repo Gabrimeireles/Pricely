@@ -141,11 +141,6 @@ type PublicRegionApiResponse = {
   }>;
 };
 
-type PublicImpactResponse = {
-  totalEstimatedSavings: number;
-  optimizedListsCount: number;
-};
-
 type CityInclusionRequestResponse = {
   id: string;
   cityName: string;
@@ -265,56 +260,6 @@ type RegionalOfferGroupApiResponse = {
   savingsVsSecondCheapest?: number;
   averagePriceAmount: number;
   highestPriceAmount: number;
-};
-
-type OfferDetailApiResponse = {
-  id: string;
-  region: {
-    id: string;
-    slug: string;
-    name: string;
-    stateCode: string;
-  };
-  product: {
-    id: string;
-    name: string;
-    category: string;
-    imageUrl?: string;
-  };
-  variant?: {
-    id: string;
-    displayName: string;
-    brandName?: string;
-    packageLabel?: string;
-  };
-  activeOffer: {
-    id: string;
-    displayName: string;
-    packageLabel: string;
-    priceAmount: number;
-    basePriceAmount?: number;
-    promotionalPriceAmount?: number;
-    regionalAveragePriceAmount?: number;
-    comparisonPriceAmount?: number;
-    savingsVsComparison?: number;
-    observedAt: string;
-    sourceLabel: string;
-    storeName: string;
-    neighborhood: string;
-    confidenceLevel: 'high' | 'medium' | 'low';
-  };
-  alternativeOffers: Array<{
-    id: string;
-    storeName: string;
-    neighborhood: string;
-    packageLabel: string;
-    priceAmount: number;
-    basePriceAmount?: number;
-    promotionalPriceAmount?: number;
-    observedAt: string;
-    sourceLabel: string;
-    confidenceLevel: 'high' | 'medium' | 'low';
-  }>;
 };
 
 type CatalogProductSearchResponse = {
@@ -962,10 +907,6 @@ export async function fetchPublicRegions() {
   return apiFetch<PublicRegionApiResponse[]>('/regions');
 }
 
-export async function fetchPublicImpact() {
-  return apiFetch<PublicImpactResponse>('/regions/impact');
-}
-
 export async function requestCityInclusion(input: {
   cityName: string;
   stateCode: string;
@@ -1000,14 +941,6 @@ export async function requestMissingProduct(
 
 export async function fetchNotifications(token: string) {
   return apiFetch<UserNotificationResponse[]>('/notifications', {}, token);
-}
-
-export async function markNotificationRead(token: string, id: string) {
-  return apiFetch<UserNotificationResponse>(
-    `/notifications/${id}/read`,
-    { method: 'PATCH' },
-    token,
-  );
 }
 
 export async function markAllNotificationsRead(token: string) {
@@ -1107,10 +1040,6 @@ export async function fetchRegionOffers(
   return apiFetch<RegionOffersApiResponse>(
     `/regions/${regionSlug}/offers${suffix}`,
   );
-}
-
-export async function fetchOfferDetail(offerId: string) {
-  return apiFetch<OfferDetailApiResponse>(`/offers/${offerId}`);
 }
 
 export async function searchCatalogProducts(query: string) {
@@ -1852,10 +1781,8 @@ export type {
   AdminQueueHealthResponse,
   AdminReceiptProcessingResponse,
   AdminRegionResponse,
-  OfferDetailApiResponse,
   OptimizationResultApiResponse,
   PublicRegionApiResponse,
-  PublicImpactResponse,
   ProductVariantResponse,
   ReceiptSubmissionResponse,
   RegionOffersApiResponse,

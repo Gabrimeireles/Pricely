@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import type { ShoppingList } from '@/app/types';
 import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
 import { ChecklistPage } from './public-pages';
 
@@ -77,13 +78,15 @@ function arrangePricely(listOverride: Partial<ShoppingList> = {}) {
 
 function renderChecklistPage() {
   return render(
-    <MonetaryPrivacyProvider>
-      <MemoryRouter initialEntries={['/listas/list-1/checklist']}>
-        <Routes>
-          <Route path="/listas/:listId/checklist" element={<ChecklistPage />} />
-        </Routes>
-      </MemoryRouter>
-    </MonetaryPrivacyProvider>,
+    <TestQueryProvider>
+      <MonetaryPrivacyProvider>
+        <MemoryRouter initialEntries={['/listas/list-1/checklist']}>
+          <Routes>
+            <Route path="/listas/:listId/checklist" element={<ChecklistPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MonetaryPrivacyProvider>
+    </TestQueryProvider>,
   );
 }
 

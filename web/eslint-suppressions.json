@@ -1,18 +1,2 @@
 {
-  "src/hooks/use-mount-effect.ts": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "src/public/public-pages.tsx": {
-    "no-restricted-syntax": {
-      "count": 9
-    },
-    "react-hooks/purity": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  }
 }

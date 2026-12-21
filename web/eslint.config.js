@@ -59,6 +59,11 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     rules: { ...reactHooks.configs.flat.recommended.rules, 'react-hooks/exhaustive-deps': 'error' },
   },
+  {
+    // O escape do banimento de useEffect roda só no mount por definição: deps vazias são o contrato.
+    files: ['src/**/use-mount-effect.ts'],
+    rules: { 'react-hooks/exhaustive-deps': 'off' },
+  },
   ...agentBans,
   {
     files: ['src/**/*.spec.{ts,tsx}'],
