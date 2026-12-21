@@ -156,7 +156,8 @@ void main() {
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
     expect(find.text('Manual'), findsOneWidget);
-    expect(find.textContaining('4 lojas em 5 km'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('lojas em 5 km'), findsOneWidget);
     expect(find.text('Usar localização atual'), findsOneWidget);
   });
 
@@ -167,6 +168,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
@@ -182,6 +186,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
@@ -196,12 +203,16 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
     expect(find.text('Salva'), findsOneWidget);
     expect(find.textContaining('Preview local: 4 lojas'), findsOneWidget);
-    expect(find.textContaining('4 lojas em 5 km'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('lojas em 5 km'), findsOneWidget);
   });
 }
 
