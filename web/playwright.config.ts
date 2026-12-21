@@ -24,6 +24,8 @@ export default defineConfig({
   outputDir: proofDir ?? 'test-results',
   use: {
     baseURL: 'http://127.0.0.1:5174',
+    // Local sem o headless shell instalado: PW_CHANNEL=chromium usa o Chromium completo.
+    channel: process.env.PW_CHANNEL,
     trace: proofDir ? 'on' : 'retain-on-failure',
     video: proofDir ? 'on' : 'off',
     screenshot: proofDir ? 'on' : 'only-on-failure',
