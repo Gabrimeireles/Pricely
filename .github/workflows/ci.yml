@@ -91,6 +91,13 @@ jobs:
         run: npm run build
       - name: Lint backend
         run: npm run lint
+      - name: Lint ratchet backend
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node ../scripts/check-eslint-suppressions.mjs FETCH_HEAD eslint-suppressions.json
       - name: Test backend
         run: npm run test
 
@@ -113,6 +120,13 @@ jobs:
         run: npm run build
       - name: Lint web
         run: npm run lint
+      - name: Lint ratchet web
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node ../scripts/check-eslint-suppressions.mjs FETCH_HEAD eslint-suppressions.json
       - name: Test web
         run: npm run test
 
