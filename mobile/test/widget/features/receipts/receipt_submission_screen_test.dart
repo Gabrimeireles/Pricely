@@ -14,6 +14,21 @@ import 'package:pricely_mobile/features/shared/data/pricely_backend_gateway.dart
 
 import '../../../support/in_memory_key_value_store.dart';
 
+Map<String, dynamic> _profilePayload() => <String, dynamic>{
+      'id': 'user-1',
+      'email': 'c@pricely.app',
+      'displayName': 'C Pricely',
+      'role': 'customer',
+      'profileStats': <String, dynamic>{
+        'shoppingListsCount': 0,
+        'totalEstimatedSavings': 0,
+        'completedOptimizationRuns': 0,
+        'contributionsCount': 0,
+        'receiptSubmissionsCount': 0,
+        'offerReportsCount': 0,
+      },
+    };
+
 Map<String, dynamic> _receiptPayload(String processingStatus) => <String, dynamic>{
       'id': 'receipt-1',
       'storeName': 'Mercado Centro',
@@ -59,25 +74,14 @@ void main() {
         client: MockClient((request) async {
           if (request.url.path == '/auth/me') {
             return http.Response(
-              jsonEncode(<String, dynamic>{
-                'id': 'user-1',
-                'email': 'c@pricely.app',
-                'displayName': 'C Pricely',
-                'role': 'customer',
-                'profileStats': <String, dynamic>{
-                  'shoppingListsCount': 0,
-                  'totalEstimatedSavings': 0,
-                  'completedOptimizationRuns': 0,
-                  'contributionsCount': 0,
-                  'receiptSubmissionsCount': 0,
-                  'offerReportsCount': 0,
-                },
-              }),
+              jsonEncode(_profilePayload()),
               200,
             );
           }
 
           if (request.url.path == '/receipts' && request.method == 'POST') {
+            // Sem atraso o mock responde antes do primeiro frame e "Enviando..." nunca aparece.
+            await Future<void>.delayed(const Duration(milliseconds: 50));
             return http.Response(
               jsonEncode(_receiptPayload('waiting_manual_release')),
               201,
@@ -117,7 +121,11 @@ void main() {
     expect(find.text('Enviando...'), findsOneWidget);
     await tester.pumpAndSettle();
 
-    expect(find.text('Mercado Centro'), findsOneWidget);
+    // O nome também continua no campo de texto; o que importa é o card do resumo.
+    expect(
+      find.descendant(of: find.byType(Card), matching: find.text('Mercado Centro')),
+      findsOneWidget,
+    );
     expect(find.text('3 itens recebidos'), findsOneWidget);
     expect(find.textContaining('aguardando liberacao manual'), findsOneWidget);
     expect(find.textContaining('em validacao'), findsOneWidget);
@@ -135,20 +143,7 @@ void main() {
         client: MockClient((request) async {
           if (request.url.path == '/auth/me') {
             return http.Response(
-              jsonEncode(<String, dynamic>{
-                'id': 'user-1',
-                'email': 'c@pricely.app',
-                'displayName': 'C Pricely',
-                'role': 'customer',
-                'profileStats': <String, dynamic>{
-                  'shoppingListsCount': 0,
-                  'totalEstimatedSavings': 0,
-                  'completedOptimizationRuns': 0,
-                  'contributionsCount': 0,
-                  'receiptSubmissionsCount': 0,
-                  'offerReportsCount': 0,
-                },
-              }),
+              jsonEncode(_profilePayload()),
               200,
             );
           }
@@ -201,6 +196,8 @@ void main() {
 
     expect(find.textContaining('aguardando liberacao manual'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Atualizar andamento'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Atualizar andamento'));
     await tester.pumpAndSettle();
 
@@ -211,9 +208,13 @@ void main() {
   testWidgets('shows error message when submission fails', (tester) async {
     final backendGateway = PricelyBackendGateway(
       HttpApiClient(
-        client: MockClient(
-          (request) async => http.Response('{"error":"server error"}', 500),
-        ),
+        client: MockClient((request) async {
+          // O login precisa funcionar: sem token o controller cai no gateway demo, que nunca falha.
+          if (request.url.path == '/auth/me') {
+            return http.Response(jsonEncode(_profilePayload()), 200);
+          }
+          return http.Response('{"error":"server error"}', 500);
+        }),
       ),
     );
 
@@ -223,7 +224,7 @@ void main() {
       cacheService: cacheService,
       backendGateway: backendGateway,
     );
-    await authController.bootstrap().catchError((_) {});
+    await authController.bootstrap();
 
     final controller = ReceiptFlowController(
       DemoGroceryWorkflowGateway(),
