@@ -173,7 +173,6 @@ describe('Grocery optimizer API contract', () => {
           activeEstablishmentCount: expect.any(Number),
           offerCoverageStatus: expect.stringMatching(/live|collecting_data/),
           offers: expect.any(Array),
-          groupedOffers: expect.any(Array),
           pagination: expect.objectContaining({
             page: expect.any(Number),
             pageSize: expect.any(Number),
@@ -188,18 +187,14 @@ describe('Grocery optimizer API contract', () => {
       );
 
       if (regionalOffersResponse.body.offers.length > 0) {
-        expect(regionalOffersResponse.body.groupedOffers[0]).toEqual(
+        expect(regionalOffersResponse.body).not.toHaveProperty('groupedOffers');
+        expect(regionalOffersResponse.body.offers[0]).toEqual(
           expect.objectContaining({
+            id: expect.any(String),
             productName: expect.any(String),
             category: expect.any(String),
-            bestOffer: expect.objectContaining({
-              id: expect.any(String),
-              category: expect.any(String),
-              priceAmount: expect.any(Number),
-              storeName: expect.any(String),
-            }),
-            offers: expect.any(Array),
-            establishmentCount: expect.any(Number),
+            priceAmount: expect.any(Number),
+            storeName: expect.any(String),
           }),
         );
 

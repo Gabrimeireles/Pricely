@@ -179,7 +179,6 @@ export class PublicPricingService {
       }),
       offerCoverageStatus: offers.length > 0 ? 'live' : 'collecting_data',
       offers: projectedOffers.filter((offer) => visibleOfferIds.has(offer.id)),
-      groupedOffers: paginatedGroups,
       pagination: {
         page: currentPage,
         pageSize,
