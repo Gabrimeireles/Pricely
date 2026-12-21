@@ -2,10 +2,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Salva um PNG da tela atual em $PROOF_DIR/<nome>.png, em tamanho de celular (Pixel 7).
+/// Salva um PNG da tela atual em `$PROOF_DIR/<nome>.png`, em tamanho de celular (Pixel 7).
 /// [focus] é rolado até ficar visível antes da captura. Fora do modo prova não faz nada,
 /// então pode ficar dentro dos widget tests normais marcando os estados que valem prova.
 Future<void> proofScreenshot(WidgetTester tester, String name, {Finder? focus}) async {
