@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
 import { PublicLayout } from './public-shell';
 
@@ -137,13 +138,15 @@ Object.defineProperty(window, 'matchMedia', {
 
 function renderPublicLayout() {
   return render(
-    <MemoryRouter>
-      <TooltipProvider>
-        <MonetaryPrivacyProvider>
-          <PublicLayout />
-        </MonetaryPrivacyProvider>
-      </TooltipProvider>
-    </MemoryRouter>,
+    <TestQueryProvider>
+      <MemoryRouter>
+        <TooltipProvider>
+          <MonetaryPrivacyProvider>
+            <PublicLayout />
+          </MonetaryPrivacyProvider>
+        </TooltipProvider>
+      </MemoryRouter>
+    </TestQueryProvider>,
   );
 }
 

@@ -1,9 +1,9 @@
 import {
-  useEffect,
   useState,
   type FormEvent,
   type PropsWithChildren,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink } from 'react-router-dom';
 import {
   BellIcon,
@@ -29,10 +29,14 @@ import {
 
 import { useMonetaryPrivacy } from '@/app/monetary-privacy-context';
 import { usePricely } from '@/app/pricely-context';
+import {
+  notificationPreferencesKey,
+  notificationsKey,
+  useNotificationPreferences,
+  useNotifications,
+} from '@/app/queries';
 import { useTheme } from '@/app/theme-context';
 import {
-  fetchNotificationPreferences,
-  fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   updateNotificationPreferences,
@@ -147,26 +151,28 @@ export function PublicSidebarShell({ children }: PropsWithChildren) {
   const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
   const [isNotificationsDialogOpen, setIsNotificationsDialogOpen] =
     useState(false);
-  const [notifications, setNotifications] = useState<
-    UserNotificationResponse[]
-  >([]);
-  const [notificationPreferences, setNotificationPreferences] =
-    useState<NotificationPreferencesResponse | null>(null);
+  const queryClient = useQueryClient();
+  const notifications = useNotifications();
+  const notificationPreferences = useNotificationPreferences(
+    isNotificationsDialogOpen,
+  );
+  const setNotifications = (
+    update: (current: UserNotificationResponse[]) => UserNotificationResponse[],
+  ) =>
+    queryClient.setQueryData<UserNotificationResponse[]>(
+      notificationsKey(accessToken),
+      (current) => current && update(current),
+    );
+  const setNotificationPreferences = (
+    preferences: NotificationPreferencesResponse,
+  ) =>
+    queryClient.setQueryData(
+      notificationPreferencesKey(accessToken),
+      preferences,
+    );
   const unreadNotifications = notifications.filter(
     (notification) => !notification.readAt,
   ).length;
-
-  useEffect(() => {
-    if (!accessToken) {
-      return;
-    }
-    void fetchNotifications(accessToken).then(setNotifications);
-    if (isNotificationsDialogOpen) {
-      void fetchNotificationPreferences(accessToken).then(
-        setNotificationPreferences,
-      );
-    }
-  }, [accessToken, isNotificationsDialogOpen]);
 
   const activeCity = cityId
     ? (cities.find((city) => city.id === cityId) ?? null)

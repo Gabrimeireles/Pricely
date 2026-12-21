@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/app/theme-context';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
 import { dashboardRoute } from './dashboard';
 import { publicRoute } from './public';
@@ -131,13 +132,15 @@ function renderRoute(initialEntry: string) {
   });
 
   return render(
-    <TooltipProvider>
-      <ThemeProvider>
-        <MonetaryPrivacyProvider>
-          <RouterProvider router={router} />
-        </MonetaryPrivacyProvider>
-      </ThemeProvider>
-    </TooltipProvider>,
+    <TestQueryProvider>
+      <TooltipProvider>
+        <ThemeProvider>
+          <MonetaryPrivacyProvider>
+            <RouterProvider router={router} />
+          </MonetaryPrivacyProvider>
+        </ThemeProvider>
+      </TooltipProvider>
+    </TestQueryProvider>,
   );
 }
 
