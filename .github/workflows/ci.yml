@@ -174,8 +174,6 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # Fixo: 3.47+ depreca package:flutter/material.dart e o analyze falha; migração em #489.
-          flutter-version: 3.44.9
           cache: true
       - name: Install mobile dependencies
         run: flutter pub get
