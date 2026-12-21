@@ -28,31 +28,6 @@ export interface SupportedCity {
   neighborhoods: string[];
 }
 
-export interface OfferEvidence {
-  sourceLabel: string;
-  capturedAt: string;
-  sourceType: 'nota' | 'panfleto' | 'site';
-}
-
-export interface RegionalOffer {
-  id: string;
-  cityId: string;
-  storeName: string;
-  neighborhood: string;
-  productName: string;
-  normalizedName: string;
-  brand?: string;
-  packageLabel: string;
-  price: number;
-  previousPrice?: number;
-  freshness: FreshnessLevel;
-  confidence: ConfidenceLevel;
-  updatedAt: string;
-  highlight: string;
-  evidence: OfferEvidence[];
-  imageUrl: string;
-}
-
 export interface ShoppingListItem {
   id: string;
   name: string;
@@ -87,34 +62,6 @@ export interface ShoppingList {
   items: ShoppingListItem[];
 }
 
-export interface OptimizationDecision {
-  id: string;
-  itemName: string;
-  quantityLabel: string;
-  storeName?: string;
-  neighborhood?: string;
-  price?: number;
-  sourceLabel?: string;
-  updatedAt?: string;
-  confidence: ConfidenceLevel;
-  status: 'selected' | 'missing' | 'review';
-  note: string;
-  decisionReason?: string;
-  rejectedReason?: string;
-}
-
-export interface OptimizationScenario {
-  mode: OptimizationModeId;
-  label: string;
-  summary: string;
-  totalEstimatedCost: number;
-  estimatedSavings: number;
-  coverageLabel: string;
-  tradeoffLabel: string;
-  recommendedStore?: string;
-  decisions: OptimizationDecision[];
-}
-
 export interface ProfileSnapshot {
   totalEstimatedSavings: number;
   listsCreated: number;
@@ -131,19 +78,4 @@ export interface ProfileSnapshot {
   monthlyFreeOptimizationTokens: number;
   billingEnabled: boolean;
   checkoutEnabled: boolean;
-}
-
-export interface AdminQueueIssue {
-  id: string;
-  stage: string;
-  message: string;
-  createdAt: string;
-  severity: 'info' | 'warning' | 'critical';
-}
-
-export interface AdminMetric {
-  id: string;
-  label: string;
-  value: string;
-  support: string;
 }

@@ -173,6 +173,7 @@ jobs:
             printf '# Optional web runtime env file intentionally left empty.\n' > .deploy/.env.web
           fi
 
+          # shellcheck disable=SC2029 # DEPLOY_PATH vem do runner: expandir no cliente é o objetivo.
           ssh "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH'"
           scp .deploy/docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/docker-compose.yml"
           scp .deploy/.env "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/.env"
@@ -187,6 +188,7 @@ jobs:
             GHCR_AUTH_TOKEN="$GHCR_PAT"
           fi
 
+          # shellcheck disable=SC2029 # variáveis do runner repassadas ao host de propósito.
           ssh "$DEPLOY_USER@$DEPLOY_HOST" \
             "GHCR_AUTH_TOKEN='$GHCR_AUTH_TOKEN' GITHUB_REPOSITORY_OWNER='${{ github.repository_owner }}' IMAGE_TAG='$IMAGE_TAG' RESET_DATABASE='${{ inputs.reset_database || false }}' RUN_SEEDERS='${{ inputs.run_seeders || false }}' DEPLOY_PATH='$DEPLOY_PATH' bash -s" <<'ENDSSH'
           set -euo pipefail
@@ -261,7 +263,7 @@ jobs:
       - name: Health check
         shell: bash
         run: |
-          for attempt in $(seq 1 20); do
+          for _ in $(seq 1 20); do
             status=$(curl -sS -L --connect-timeout 5 --max-time 15 -o /tmp/health.body -w "%{http_code}" "$HEALTH_URL" || true)
             if echo "$status" | grep -q '^2[0-9][0-9]$'; then
               echo "Health check passed"

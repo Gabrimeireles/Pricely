@@ -18,6 +18,8 @@ import 'package:pricely_mobile/features/shopping_lists/application/shopping_list
 
 import '../../../support/in_memory_key_value_store.dart';
 
+import '../../../support/proof_screenshot.dart';
+
 PricelyBackendGateway _makeBackend() {
   return PricelyBackendGateway(
     HttpApiClient(
@@ -156,8 +158,10 @@ void main() {
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
     expect(find.text('Manual'), findsOneWidget);
-    expect(find.textContaining('4 lojas em 5 km'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('lojas em 5 km'), findsOneWidget);
     expect(find.text('Usar localização atual'), findsOneWidget);
+    await proofScreenshot(tester, 'home-cobertura-manual', focus: find.text('Localização e raio'));
   });
 
   testWidgets('shows Negada status pill and no proximity claim when permission denied', (tester) async {
@@ -167,12 +171,16 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
     expect(find.text('Negada'), findsOneWidget);
     expect(find.textContaining('Permissao negada'), findsOneWidget);
     expect(find.textContaining('nao representa distancia real'), findsNothing);
+    await proofScreenshot(tester, 'home-cobertura-negada', focus: find.text('Localização e raio'));
   });
 
   testWidgets('shows GPS off status when location service is disabled', (tester) async {
@@ -182,11 +190,15 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
     expect(find.text('GPS off'), findsOneWidget);
     expect(find.textContaining('Servico de localizacao desligado'), findsOneWidget);
+    await proofScreenshot(tester, 'home-cobertura-gps-off', focus: find.text('Localização e raio'));
   });
 
   testWidgets('shows coverage preview count and Salva status after GPS is granted', (tester) async {
@@ -196,12 +208,17 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(find.textContaining('e raio'), 220);
+    // Rola até o topo da tela: o FAB "Montar lista" cobre o botão perto do rodapé.
+    await tester.ensureVisible(find.text('Usar localização atual'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Usar localização atual'));
     await tester.pumpAndSettle();
 
     expect(find.text('Salva'), findsOneWidget);
     expect(find.textContaining('Preview local: 4 lojas'), findsOneWidget);
-    expect(find.textContaining('4 lojas em 5 km'), findsOneWidget);
+    await proofScreenshot(tester, 'home-cobertura-salva', focus: find.text('Localização e raio'));
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('lojas em 5 km'), findsOneWidget);
   });
 }
 

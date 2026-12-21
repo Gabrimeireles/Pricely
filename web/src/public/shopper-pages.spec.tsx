@@ -3,13 +3,22 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ShopperData from '@/app/shopper-data';
 
 const fetchRegionOffers = vi.fn();
 const fetchNotifications = vi.fn();
+const previewLocationCoverage = vi.fn().mockResolvedValue({
+  regionId: 'sao-paulo-sp',
+  coverageRadiusKm: 5,
+  activeEstablishmentCount: 0,
+  fallbackUsed: false,
+  establishments: [],
+});
 
 vi.mock('@/app/api', () => ({
   fetchRegionOffers,
   fetchNotifications,
+  previewLocationCoverage,
   markAllNotificationsRead: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -22,6 +31,8 @@ vi.mock('@/app/pricely-context', () => ({
     isAuthenticated: true,
     isBootstrapping: false,
     lists: [],
+    locationPreferences: [],
+    locationPreferencesLoaded: true,
     signOut: vi.fn(),
   }),
 }));
@@ -38,7 +49,7 @@ vi.mock('./shopper-shell', () => ({
 }));
 
 vi.mock('@/app/shopper-data', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('@/app/shopper-data')>();
+  const orig = await importOriginal<typeof ShopperData>();
   return { ...orig };
 });
 
@@ -136,10 +147,21 @@ describe('StoresPage', () => {
     expect(screen.getByText('Lojas')).toBeTruthy();
   });
 
-  it('loads store data from API', async () => {
+  it('loads stores in the coverage radius from the API', async () => {
+    previewLocationCoverage.mockResolvedValueOnce({
+      regionId: 'sao-paulo-sp',
+      coverageRadiusKm: 5,
+      activeEstablishmentCount: 1,
+      fallbackUsed: false,
+      establishments: [
+        { id: 'e1', brandName: 'Mercado Bom', unitName: 'Unidade Vila Mariana', neighborhood: 'Vila Mariana', distanceKm: 1.2 },
+      ],
+    });
     const { StoresPage } = await import('./stores-page');
     render(<StoresPage />, { wrapper: Wrapper });
-    await waitFor(() => expect(fetchRegionOffers).toHaveBeenCalledWith('sao-paulo-sp', { pageSize: 100 }));
+    await waitFor(() =>
+      expect(previewLocationCoverage).toHaveBeenCalledWith('tok', expect.objectContaining({ regionId: 'sao-paulo-sp', coverageRadiusKm: 5 })),
+    );
     await waitFor(() => screen.getByText('Unidade Vila Mariana'));
   });
 });

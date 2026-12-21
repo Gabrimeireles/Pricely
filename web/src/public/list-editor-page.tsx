@@ -9,7 +9,7 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { StatusBadge } from '@/components/design-system';

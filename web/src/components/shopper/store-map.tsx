@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { MapPinIcon } from 'lucide-react';
 
 import 'leaflet/dist/leaflet.css';
+import type * as Leaflet from 'leaflet';
 
 export type StoreMapEstablishment = {
   id: string;
@@ -22,13 +23,13 @@ type Props = {
 
 declare global {
   interface Window {
-    L: typeof import('leaflet');
+    L: typeof Leaflet;
   }
 }
 
 export function StoreMap({ height = 360, center, radiusKm, establishments }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<import('leaflet').Map | null>(null);
+  const mapRef = useRef<Leaflet.Map | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;

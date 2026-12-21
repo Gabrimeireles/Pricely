@@ -469,7 +469,7 @@ export function ShopperShell() {
         { enableHighAccuracy: false, maximumAge: 60_000, timeout: 5_000 },
       );
     });
-  }, [isAuthenticated, isBootstrapping, cityId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, isBootstrapping, cityId]);
 
   const handleCityPick = useCallback((c: City) => {
     setCity(c);

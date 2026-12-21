@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches:
+      - master
       - homolog
       - phase/**
   push:
@@ -29,9 +30,10 @@ jobs:
           set -euo pipefail
           grep -Eq '^permissions:$' .github/workflows/ci.yml
           grep -Eq '^  contents: read$' .github/workflows/ci.yml
-          ! grep -R "pull_request_target:" .github/workflows --include='*.yml' | grep -v "grep -R"
-          ! grep -R "permissions: write-all" .github/workflows --include='*.yml' | grep -v "grep -R"
-          ! grep -R "contents: write" .github/workflows --include='*.yml' | grep -v "grep -R"
+          # `! cmd` não dispara set -e: com ele estes checks nunca falhavam (actionlint SC2251).
+          if grep -R "pull_request_target:" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
+          if grep -R "permissions: write-all" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
+          if grep -R "contents: write" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
       - name: Check dependency install integrity
         shell: bash
         run: |
@@ -65,7 +67,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
@@ -91,6 +93,13 @@ jobs:
         run: npm run build
       - name: Lint backend
         run: npm run lint
+      - name: Lint ratchet backend
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node ../scripts/check-eslint-suppressions.mjs FETCH_HEAD eslint-suppressions.json
       - name: Test backend
         run: npm run test
 
@@ -104,7 +113,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install web dependencies
@@ -113,6 +122,15 @@ jobs:
         run: npm run build
       - name: Lint web
         run: npm run lint
+      - name: Dead code web (knip)
+        run: npm run knip
+      - name: Lint ratchet web
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          node ../scripts/check-eslint-suppressions.mjs FETCH_HEAD eslint-suppressions.json
       - name: Test web
         run: npm run test
 
@@ -127,6 +145,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Fixo: 3.47+ depreca package:flutter/material.dart e o analyze falha; migração em #489.
+          flutter-version: 3.44.9
           cache: true
       - name: Install mobile dependencies
         run: flutter pub get
