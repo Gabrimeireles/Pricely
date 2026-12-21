@@ -1,11 +1,12 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type PropsWithChildren,
 } from 'react';
+
+import { useMountEffect } from '@/hooks/use-mount-effect';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -19,34 +20,28 @@ const STORAGE_KEY = 'pricely-theme-mode';
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function readInitialTheme(): ThemeMode {
+  const storedTheme = window.localStorage.getItem(STORAGE_KEY);
+  if (storedTheme === 'dark' || storedTheme === 'light') return storedTheme;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme: ThemeMode) {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  window.localStorage.setItem(STORAGE_KEY, theme);
+}
+
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const [theme, setThemeState] = useState<ThemeMode>('light');
+  const [theme, setThemeState] = useState(readInitialTheme);
+  useMountEffect(() => applyTheme(theme));
 
-  useEffect(() => {
-    const storedTheme = window.localStorage.getItem(STORAGE_KEY);
-    if (storedTheme === 'dark' || storedTheme === 'light') {
-      setThemeState(storedTheme);
-      return;
-    }
-
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      setThemeState('dark');
-    }
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-    window.localStorage.setItem(STORAGE_KEY, theme);
+  const value = useMemo<ThemeContextValue>(() => {
+    const setTheme = (nextTheme: ThemeMode) => {
+      setThemeState(nextTheme);
+      applyTheme(nextTheme);
+    };
+    return { theme, setTheme, toggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark') };
   }, [theme]);
-
-  const value = useMemo<ThemeContextValue>(
-    () => ({
-      theme,
-      setTheme: (nextTheme) => setThemeState(nextTheme),
-      toggleTheme: () => setThemeState((current) => (current === 'dark' ? 'light' : 'dark')),
-    }),
-    [theme],
-  );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

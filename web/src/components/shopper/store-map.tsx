@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { MapPinIcon } from 'lucide-react';
 
 import 'leaflet/dist/leaflet.css';
 import type * as Leaflet from 'leaflet';
+
+import { useMountEffect } from '@/hooks/use-mount-effect';
 
 export type StoreMapEstablishment = {
   id: string;
@@ -27,22 +29,53 @@ declare global {
   }
 }
 
+export function storePopup(store: StoreMapEstablishment, distLabel: string) {
+  const root = document.createElement('div');
+  root.style.cssText = 'font-family:sans-serif;min-width:140px';
+  const line = (text: string, css: string) => {
+    const el = document.createElement('div');
+    el.style.cssText = css;
+    el.textContent = text;
+    root.append(el);
+  };
+  line(store.brandName, 'font-weight:700;font-size:13px');
+  line(store.unitName, 'color:#666;font-size:12px');
+  line(`📍 ${distLabel}`, 'color:#888;font-size:11px;margin-top:2px');
+  return root;
+}
+
 export function StoreMap({ height = 360, center, radiusKm, establishments }: Props) {
+  if (establishments.length === 0 && !center) {
+    return (
+      <div
+        style={{ height }}
+        className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-muted-foreground"
+      >
+        <MapPinIcon className="size-8 opacity-40" />
+        <p className="text-[13.5px]">Adicione sua localização para ver as lojas no mapa</p>
+      </div>
+    );
+  }
+
+  // Leaflet é imperativo: qualquer mudança de entrada recria o mapa, então a key remonta o canvas.
+  const mapKey = [
+    center?.lat,
+    center?.lng,
+    radiusKm,
+    ...establishments.map((e) => `${e.id}:${e.latitude},${e.longitude}`),
+  ].join('|');
+  return <LeafletCanvas key={mapKey} height={height} center={center} radiusKm={radiusKm} establishments={establishments} />;
+}
+
+function LeafletCanvas({ height = 360, center, radiusKm, establishments }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<Leaflet.Map | null>(null);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
-
+  useMountEffect(() => {
     let cancelled = false;
+    let mounted: Leaflet.Map | null = null;
 
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
-
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
 
       const storesWithCoords = establishments.filter(
         (s): s is StoreMapEstablishment & { latitude: number; longitude: number } =>
@@ -79,9 +112,9 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         zoomControl: true,
         attributionControl: true,
       });
-      mapRef.current = map;
 
       // Handle dialog/animation cases where container size isn't final at mount
+      mounted = map;
       setTimeout(() => { if (!cancelled) map.invalidateSize(); }, 80);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -134,13 +167,7 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         const distLabel = store.distanceKm != null ? `${store.distanceKm.toFixed(1)} km` : store.neighborhood;
         L.marker([store.latitude, store.longitude], { icon: storeIcon })
           .addTo(map)
-          .bindPopup(`
-            <div style="font-family:sans-serif;min-width:140px">
-              <div style="font-weight:700;font-size:13px">${store.brandName}</div>
-              <div style="color:#666;font-size:12px">${store.unitName}</div>
-              <div style="color:#888;font-size:11px;margin-top:2px">📍 ${distLabel}</div>
-            </div>
-          `);
+          .bindPopup(storePopup(store, distLabel));
       });
 
       // When no user location: fit bounds to visible stores
@@ -152,22 +179,9 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
 
     return () => {
       cancelled = true;
-      mapRef.current?.remove();
-      mapRef.current = null;
+      mounted?.remove();
     };
-  }, [center?.lat, center?.lng, radiusKm, establishments]);
-
-  if (establishments.length === 0 && !center) {
-    return (
-      <div
-        style={{ height }}
-        className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-muted-foreground"
-      >
-        <MapPinIcon className="size-8 opacity-40" />
-        <p className="text-[13.5px]">Adicione sua localização para ver as lojas no mapa</p>
-      </div>
-    );
-  }
+  });
 
   return (
     <div

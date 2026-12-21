@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { fetchNotifications, fetchRegionOffers, previewLocationCoverage } from '@/app/api';
+import { fetchNotificationPreferences, fetchNotifications, fetchRegionOffers, previewLocationCoverage } from '@/app/api';
 import type { CoveragePreviewResponse, RegionOffersApiResponse } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import type { Offer } from '@/app/shopper-data';
@@ -146,4 +146,19 @@ export function useNotifications() {
     enabled: Boolean(accessToken),
     meta: { warnLabel: 'notificações: falha ao carregar' },
   }).data ?? [];
+}
+
+export const notificationPreferencesKey = (accessToken: string | null) => ['notification-preferences', accessToken] as const;
+
+export function useNotificationPreferences(enabled: boolean) {
+  const { accessToken } = usePricely();
+  return useQuery({
+    queryKey: notificationPreferencesKey(accessToken),
+    queryFn: () => {
+      if (!accessToken) throw new Error('preferências sem sessão');
+      return fetchNotificationPreferences(accessToken);
+    },
+    enabled: enabled && Boolean(accessToken),
+    meta: { warnLabel: 'preferências de notificação: falha ao carregar' },
+  }).data ?? null;
 }
