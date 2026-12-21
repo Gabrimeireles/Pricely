@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useState } from 'react';
 import { CheckCircle2Icon, MapPinIcon, SearchIcon, ShieldCheckIcon, XIcon } from 'lucide-react';
 
 import { StatusBadge } from '@/components/design-system';
@@ -7,8 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { fetchRegionOffers } from '@/app/api';
-import { usePricely } from '@/app/pricely-context';
+import { useRegionOffers } from '@/app/queries';
 import type { Offer } from '@/app/shopper-data';
 
 import { OfferCard } from '@/components/shopper/offer-card';
@@ -28,10 +26,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function categoryLabel(raw: string) {
   return CATEGORY_LABELS[raw.toLowerCase()] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
-}
-
-function priceStr(n: number) {
-  return `R$ ${n.toFixed(2).replace('.', ',')}`;
 }
 
 function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) {
@@ -79,68 +73,15 @@ function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) 
 
 export function OffersPage() {
   const { city, radius } = useLocationCtx();
-  const { cityId, cities, locationPreferences } = usePricely();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
   const [cat, setCat] = useState('Todas');
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<Offer | null>(null);
-  const [loading, setLoading] = useState(true);
   const [locationFilter, setLocationFilter] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+  const offersQuery = { pageSize: 100, radius, useLocation: locationFilter, errorToast: 'Não foi possível carregar as ofertas.' };
+  // Categorias vêm da consulta sem filtro (mesma chave da carga inicial, sai do cache): a filtrada só traz a escolhida.
+  const { categories } = useRegionOffers(offersQuery);
+  const { offers, isLoading: loading, hasCoords } = useRegionOffers({ ...offersQuery, category: cat !== 'Todas' ? cat : undefined });
 
-  const activeLocation = locationPreferences.find(
-    (p) => p.isDefault && p.regionSlug === cityId,
-  ) ?? null;
-  const hasCoords = !!(activeLocation?.latitude && activeLocation?.longitude);
-
-  useEffect(() => {
-    const regionSlug = cityId ?? cities[0]?.id;
-    if (!regionSlug) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    const useLocationFilter = locationFilter && hasCoords;
-
-    setLoading(true);
-    fetchRegionOffers(regionSlug, {
-      pageSize: 100,
-      category: cat !== 'Todas' ? cat : undefined,
-      latitude: useLocationFilter ? activeLocation?.latitude ?? undefined : undefined,
-      longitude: useLocationFilter ? activeLocation?.longitude ?? undefined : undefined,
-      coverageRadiusKm: useLocationFilter ? radius : undefined,
-    })
-      .then((r) => {
-        if (controller.signal.aborted) return;
-        const mapped = r.offers.map((o): Offer => ({
-          id: o.id,
-          title: o.displayName,
-          pack: o.packageLabel,
-          image: o.imageUrl ?? '',
-          store: o.storeName,
-          distance: o.neighborhood,
-          price: priceStr(o.priceAmount),
-          save: o.savingsVsComparison != null ? priceStr(o.savingsVsComparison) : '',
-          trust: o.confidenceLevel,
-          score: o.confidenceLevel === 'high' ? 95 : o.confidenceLevel === 'medium' ? 75 : 50,
-          category: o.category,
-        }));
-        setOffers(mapped);
-        if (r.filters?.categories && r.filters.categories.length > 0) {
-          setCategories(r.filters.categories);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) toast.error('Não foi possível carregar as ofertas.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [cityId, cities, cat, locationFilter, hasCoords, radius]);
 
   const filtered = offers.filter((o) => {
     return !search || o.title.toLowerCase().includes(search.toLowerCase()) || o.store.toLowerCase().includes(search.toLowerCase());

@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircleIcon, ChevronRightIcon, MapPinIcon, StoreIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { PageHead, SectionTitle } from '@/components/shopper/section';
 import { StatCard } from '@/components/shopper/stat-card';
-import { StoreMap, type StoreMapEstablishment } from '@/components/shopper/store-map';
-import { previewLocationCoverage } from '@/app/api';
+import { StoreMap } from '@/components/shopper/store-map';
 import { usePricely } from '@/app/pricely-context';
+import { useCoveragePreview } from '@/app/queries';
 import { RADII } from '@/app/shopper-data';
 
 import { useLocationCtx } from './shopper-shell';
@@ -18,12 +16,11 @@ const MAX_RADIUS = RADII[RADII.length - 1];
 export function StoresPage() {
   const navigate = useNavigate();
   const { city, radius, openCoverage, setRadius, locationSource, locationLabel, postalCode, openLocationPrompt } = useLocationCtx();
-  const { cityId, cities, locationPreferences, accessToken } = usePricely();
-  const [establishments, setEstablishments] = useState<StoreMapEstablishment[]>([]);
-  const [storeCount, setStoreCount] = useState(city.stores);
-  const [loading, setLoading] = useState(false);
+  const { cityId, locationPreferences } = usePricely();
+  const coverage = useCoveragePreview({ radius, errorToast: 'Não foi possível carregar as lojas da sua região.' });
+  const { establishments, isLoading: loading } = coverage;
+  const storeCount = coverage.storeCount ?? city.stores;
 
-  const activeCity = cities.find((c) => c.id === cityId) ?? cities[0];
   const activeLocation = locationPreferences.find(
     (p) => p.isDefault && p.regionSlug === cityId,
   ) ?? null;
@@ -32,33 +29,6 @@ export function StoresPage() {
     ? { lat: activeLocation.latitude, lng: activeLocation.longitude }
     : null;
 
-  useEffect(() => {
-    if (!activeCity || !accessToken) return;
-
-    setLoading(true);
-    previewLocationCoverage(accessToken, {
-      regionId: activeCity.regionId ?? activeCity.id,
-      latitude: activeLocation?.latitude ?? undefined,
-      longitude: activeLocation?.longitude ?? undefined,
-      coverageRadiusKm: radius,
-    })
-      .then((r) => {
-        setStoreCount(r.activeEstablishmentCount);
-        setEstablishments(
-          r.establishments.map((e) => ({
-            id: e.id,
-            brandName: e.brandName,
-            unitName: e.unitName,
-            neighborhood: e.neighborhood,
-            distanceKm: e.distanceKm,
-            latitude: e.latitude,
-            longitude: e.longitude,
-          })),
-        );
-      })
-      .catch(() => toast.error('Não foi possível carregar as lojas da sua região.'))
-      .finally(() => setLoading(false));
-  }, [activeCity?.id, activeLocation?.latitude, activeLocation?.longitude, radius, accessToken]);
 
   const isMaxRadius = radius >= MAX_RADIUS;
 

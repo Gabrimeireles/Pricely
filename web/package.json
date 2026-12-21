@@ -17,6 +17,7 @@
     "knip": "knip --no-progress"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
     "@types/leaflet": "^1.9.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
