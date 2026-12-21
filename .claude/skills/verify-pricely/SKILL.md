@@ -12,11 +12,11 @@ Ordem: o mais barato que prova a afirmação. Sempre termine com `scripts/proof.
 |---|---|
 | backend | `npm run build && npm run lint && npm test` |
 | web | `npm run build && npm run lint && npm run knip && npm test` |
-| mobile | `flutter analyze && flutter test` (Flutter 3.44.9, ver `ci.yml`; local: `~/sdk/flutter/bin/flutter`) |
+| mobile | `flutter analyze && flutter test` (Flutter stable, ver `ci.yml`) |
 | catraca | `node scripts/check-eslint-suppressions.mjs origin/master web/eslint-suppressions.json backend/eslint-suppressions.json` |
 
 ## 2. Caminho alterado de verdade
-- **Web (sem backend):** os e2e em `web/e2e/` mockam a API com `page.route`. Mudança de tela → um e2e
+- **Web (sem backend):** os e2e em `web/e2e/` usam a API fake tipada de `web/e2e/support/mock-api.ts`. Mudança de tela → um e2e
   cobre o fluxo; `npx playwright test e2e/<spec> --project=chromium`.
 - **Mobile:** widget tests em `mobile/test/widget/`; marque cada estado que vale prova com
   `await proofScreenshot(tester, '<nome>', focus: find.text('<título do bloco>'))`.
@@ -35,7 +35,5 @@ Abra `.proof/<branch>/PROOF.md`, preencha uma linha por afirmação → artefato
 como a primeira do corpo do PR (imagens: ver skill `proof` do workspace).
 
 ## 4. Armadilhas conhecidas
-- Mock do contexto web só via `@/test/pricely-mock` (lint `pricely/shared-context-mock`).
-- `useEffect` novo é barrado; o escape é `useMountEffect` para sistema externo no mount.
 - No mobile, o FAB "Montar lista" cobre botões perto do rodapé: `ensureVisible` antes do `tap`.
 - Mock HTTP instantâneo pula estados intermediários ("Enviando..."): use atraso no mock para prová-los.
