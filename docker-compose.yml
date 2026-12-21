@@ -63,6 +63,10 @@ services:
       NODE_ENV: development
       APP_ENVIRONMENT: local
       APP_RELEASE: local
+      OTEL_SERVICE_NAME: pricely-backend
+      # Traces e métricas RED via OTLP: descomente com o stack de observabilidade rodando.
+      # Sem endpoint nada é exportado, mas o trace_id continua nos logs.
+      # OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4318
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/pricely
       REDIS_HOST: redis
       REDIS_PORT: 6379

@@ -1,0 +1,8 @@
+{
+  "observability": {
+    "level": 4,
+    "why": "Produção com usuários; API, Postgres (Prisma), Redis/BullMQ no caminho crítico; requisições falhando sem causa visível já aconteceram.",
+    "how": "backend/src/instrumentation.ts: OpenTelemetry (http, express, nest, pino, ioredis, Prisma) -> OTLP. trace_id/span_id em todo log do nestjs-pino, com ou sem collector. RED: http_server_request_duration_seconds por http_route/status.",
+    "next": "Nível 5: alertas de sintoma (erro > 5% por 5m, p95 > alvo por 10m) no Alertmanager; antes disso, um collector acessível em homolog/produção (OTEL_EXPORTER_OTLP_ENDPOINT)."
+  }
+}
