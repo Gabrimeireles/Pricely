@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ReactElement } from 'react';
 import {
   cleanup,
   fireEvent,
@@ -11,10 +12,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pricely, resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
 import { ListEditorPage } from './list-editor-page';
 
 vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
+
+const renderWithQuery = (ui: ReactElement) => render(ui, { wrapper: TestQueryProvider });
 
 vi.mock('@/app/api', () => ({
   searchCatalogProducts: vi.fn(async () => [
@@ -84,7 +88,7 @@ describe('ListEditorPage', () => {
   });
 
   it('lets the user search a product and add it with the default variant rule', async () => {
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
           <Route path="/listas/:listId" element={<ListEditorPage />} />
@@ -113,7 +117,7 @@ describe('ListEditorPage', () => {
   });
 
   it('keeps the search results available after adding the first item', async () => {
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
           <Route path="/listas/:listId" element={<ListEditorPage />} />
@@ -128,7 +132,7 @@ describe('ListEditorPage', () => {
   });
 
   it('shows the selected exact variant image in the brand configuration dialog', async () => {
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/listas/nova']}>
         <Routes>
           <Route path="/listas/:listId" element={<ListEditorPage />} />
@@ -177,7 +181,7 @@ describe('ListEditorPage', () => {
       },
     ];
 
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/listas/list-1']}>
         <Routes>
           <Route path="/listas/:listId" element={<ListEditorPage />} />
@@ -216,7 +220,7 @@ describe('ListEditorPage', () => {
       },
     ];
 
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/listas/list-1']}>
         <Routes>
           <Route path="/listas/:listId" element={<ListEditorPage />} />

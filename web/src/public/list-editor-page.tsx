@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 import {
   ArrowRightIcon,
   ListChecksIcon,
@@ -96,11 +97,9 @@ export function ListEditorPage() {
   const [draftNote, setDraftNote] = useState('');
   const [draftBrandMode, setDraftBrandMode] = useState<'any' | 'exact'>('any');
 
-  const [catalogResults, setCatalogResults] = useState<CatalogProductSearchResponse[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<CatalogProductSearchResponse | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState('');
   const [selectedVariants, setSelectedVariants] = useState<ProductVariantResponse[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
   const [brandDialogOpen, setBrandDialogOpen] = useState(false);
   const [missingDialogOpen, setMissingDialogOpen] = useState(false);
   const [missingCategory, setMissingCategory] = useState('');
@@ -111,30 +110,26 @@ export function ListEditorPage() {
   const selectedVariant = selectedVariants.find((v) => v.id === selectedVariantId);
   const selectedCity = cities.find((c) => c.id === selectedCityId);
 
-  useEffect(() => {
-    if (!editingList) return;
+  // A lista chega depois do primeiro render (carga da conta) e muda após salvar: ressincroniza o formulário.
+  const [syncedList, setSyncedList] = useState(editingList);
+  if (editingList && editingList !== syncedList) {
+    setSyncedList(editingList);
     setName(editingList.name);
     setSelectedCityId(editingList.cityId);
     setMode(editingList.lastMode);
     setItems(buildEditableItems(editingList));
-  }, [editingList]);
+  }
 
-  useEffect(() => {
-    let disposed = false;
-    const runSearch = async () => {
-      setIsSearching(true);
-      try {
-        const results = await searchCatalogProducts(draftName.trim());
-        if (!disposed) setCatalogResults(results);
-      } catch {
-        if (!disposed) setCatalogResults([]);
-      } finally {
-        if (!disposed) setIsSearching(false);
-      }
-    };
-    void runSearch();
-    return () => { disposed = true; };
-  }, [draftName]);
+  const searchTerm = draftName.trim();
+  const catalogSearch = useQuery({
+    queryKey: ['catalog-search', searchTerm],
+    queryFn: () => searchCatalogProducts(searchTerm),
+    placeholderData: keepPreviousData,
+    meta: { warnLabel: 'busca no catálogo falhou' },
+  });
+  const catalogResults: CatalogProductSearchResponse[] = catalogSearch.isError ? [] : (catalogSearch.data ?? []);
+  const isSearching = catalogSearch.isFetching;
+
 
   const addItem = (product = selectedProduct) => {
     if (!product) return;
