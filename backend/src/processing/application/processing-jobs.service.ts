@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -41,8 +42,10 @@ export class ProcessingJobsService {
     });
   }
 
-  async markRunning(jobId: string) {
-    return this.prisma.processingJob.update({
+  // updateMany nos mark* do worker: o job some quando a conta é excluída com ele na fila, e
+  // update() lançaria e faria o worker tentar de novo. markRunning diz se o job ainda existe.
+  async markRunning(jobId: string): Promise<boolean> {
+    const { count } = await this.prisma.processingJob.updateMany({
       where: { id: jobId },
       data: {
         status: 'running',
@@ -52,6 +55,7 @@ export class ProcessingJobsService {
         failureReason: null,
       },
     });
+    return count > 0;
   }
 
   async markQueued(jobId: string) {
@@ -66,7 +70,7 @@ export class ProcessingJobsService {
   }
 
   async markRetrying(jobId: string, reason?: string) {
-    return this.prisma.processingJob.update({
+    await this.prisma.processingJob.updateMany({
       where: { id: jobId },
       data: {
         status: 'retrying',
@@ -76,7 +80,7 @@ export class ProcessingJobsService {
   }
 
   async markCompleted(jobId: string) {
-    return this.prisma.processingJob.update({
+    await this.prisma.processingJob.updateMany({
       where: { id: jobId },
       data: {
         status: 'completed',
@@ -87,7 +91,7 @@ export class ProcessingJobsService {
   }
 
   async markFailed(jobId: string, reason?: string) {
-    return this.prisma.processingJob.update({
+    await this.prisma.processingJob.updateMany({
       where: { id: jobId },
       data: {
         status: 'failed',
@@ -115,6 +119,16 @@ export class ProcessingJobsService {
     if (job.status !== 'failed' && job.status !== 'cancelled') {
       throw new BadRequestException(
         'Somente jobs com falha ou cancelados podem ser reenfileirados',
+      );
+    }
+
+    const hasResource =
+      (job.jobType === 'optimization' && job.optimizationRun) ||
+      (job.jobType === 'receipt_processing' && job.receiptRecord);
+    // Confere antes de marcar como na fila: um job sem recurso ficava preso em "queued".
+    if (!hasResource) {
+      throw new ConflictException(
+        'O recurso deste job foi apagado (conta ou nota excluída); não há o que reprocessar.',
       );
     }
 

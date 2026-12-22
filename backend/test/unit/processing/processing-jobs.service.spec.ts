@@ -1,3 +1,5 @@
+import { ConflictException } from '@nestjs/common';
+
 import { ProcessingJobsService } from '../../../src/processing/application/processing-jobs.service';
 
 describe('ProcessingJobsService', () => {
@@ -12,6 +14,10 @@ describe('ProcessingJobsService', () => {
         update: jest.fn().mockImplementation(async (input) => {
           updates.push(input);
           return { id: input.where.id, ...input.data };
+        }),
+        updateMany: jest.fn().mockImplementation(async (input) => {
+          updates.push(input);
+          return { count: 1 };
         }),
       },
       optimizationRun: {
@@ -152,5 +158,30 @@ describe('ProcessingJobsService', () => {
         }),
       }),
     );
+  });
+
+  it('não reenfileira job cujo recurso foi apagado, e não o deixa preso em queued', async () => {
+    const prisma = {
+      processingJob: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'job-9',
+          jobType: 'receipt_processing',
+          status: 'failed',
+          optimizationRun: null,
+          receiptRecord: null,
+        }),
+        update: jest.fn(),
+      },
+    };
+    const receiptQueue = { add: jest.fn() };
+    const service = new ProcessingJobsService(
+      prisma as never,
+      { add: jest.fn() } as never,
+      receiptQueue as never,
+    );
+
+    await expect(service.retry('job-9')).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.processingJob.update).not.toHaveBeenCalled();
+    expect(receiptQueue.add).not.toHaveBeenCalled();
   });
 });

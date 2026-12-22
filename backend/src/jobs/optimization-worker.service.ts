@@ -51,7 +51,11 @@ export class OptimizationWorkerService
         this.logger.log(
           `Starting optimization job ${job.id} for run ${job.data.optimizationRunId} attempt ${job.attemptsMade + 1}`,
         );
-        await this.processingJobsService.markRunning(job.data.processingJobId);
+        if (!(await this.processingJobsService.markRunning(job.data.processingJobId))) {
+          // Job apagado com a conta: a otimização também foi, não há o que processar.
+          this.logger.warn(`Skipping optimization job ${job.id}: processing job no longer exists`);
+          return;
+        }
         await this.prisma.optimizationRun.update({
           where: {
             id: job.data.optimizationRunId,
@@ -69,14 +73,14 @@ export class OptimizationWorkerService
       },
     );
 
-    this.worker.on('completed', async (job) => {
+    this.worker.on('completed', this.guarded('completed', async (job) => {
       this.logger.log(
         `Completed optimization job ${job.id} for run ${job.data.optimizationRunId}`,
       );
       await this.processingJobsService.markCompleted(job.data.processingJobId);
-    });
+    }));
 
-    this.worker.on('failed', async (job, error) => {
+    this.worker.on('failed', this.guarded('failed', async (job, error) => {
       if (!job) {
         return;
       }
@@ -92,7 +96,8 @@ export class OptimizationWorkerService
           job.data.processingJobId,
           message,
         );
-        await this.prisma.optimizationRun.update({
+        // updateMany: a otimização pode ter sido apagada com a conta durante o processamento.
+        await this.prisma.optimizationRun.updateMany({
           where: {
             id: job.data.optimizationRunId,
           },
@@ -116,7 +121,7 @@ export class OptimizationWorkerService
           userId: true,
         },
       });
-      await this.prisma.optimizationRun.update({
+      await this.prisma.optimizationRun.updateMany({
         where: {
           id: job.data.optimizationRunId,
         },
@@ -144,7 +149,21 @@ export class OptimizationWorkerService
       this.logger.error(
         `Optimization worker failed for run ${job.data.optimizationRunId} after ${job.attemptsMade} attempts: ${message}`,
       );
-    });
+    }));
+  }
+
+  // Erro dentro de um listener async do BullMQ vira rejeição sem tratamento e derruba o Node
+  // (ex.: a conta excluída no meio do processamento). Registra e segue.
+  private guarded<Args extends unknown[]>(
+    event: string,
+    handler: (...args: Args) => Promise<void>,
+  ): (...args: Args) => Promise<void> {
+    return (...args) =>
+      handler(...args).catch((error: unknown) => {
+        this.logger.error(
+          `${event} handler failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
   }
 
   async onModuleDestroy() {

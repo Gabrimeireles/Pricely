@@ -143,8 +143,19 @@ export class AuthService {
       );
     }
 
-    // deleteMany: duas exclusões simultâneas não viram 500 na segunda.
-    await this.prisma.userAccount.deleteMany({ where: { id: user.id } });
+    // ProcessingJob não aponta para o usuário: os jobs das notas e otimizações dele sairiam
+    // órfãos. Apaga junto, na mesma transação. deleteMany: duas exclusões simultâneas não
+    // viram 500 na segunda.
+    await this.prisma.$transaction(async (tx) => {
+      const owned = { where: { userId: user.id, jobId: { not: null } }, select: { jobId: true } };
+      const [receipts, runs] = await Promise.all([
+        tx.receiptRecord.findMany(owned),
+        tx.optimizationRun.findMany(owned),
+      ]);
+      const jobIds = [...receipts, ...runs].map((row) => row.jobId as string);
+      await tx.processingJob.deleteMany({ where: { id: { in: jobIds } } });
+      await tx.userAccount.deleteMany({ where: { id: user.id } });
+    }, { timeout: 30_000 }); // a cascata de uma conta com muitos dados passa dos 5 s padrão
     this.logger.log(`Deleted account ${user.id}`);
   }
 
