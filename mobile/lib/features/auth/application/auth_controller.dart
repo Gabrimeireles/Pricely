@@ -65,7 +65,10 @@ class AuthController extends ChangeNotifier {
       _currentUser = session.user;
       await _cacheService.saveAuthToken(session.accessToken);
     } catch (error) {
-      _errorMessage = 'Nao foi possivel entrar agora.';
+      // 429: o servidor diz quanto tempo esperar depois de muitas senhas erradas.
+      _errorMessage = error is ApiException && error.statusCode == 429
+          ? _serverMessage(error.message) ?? 'Muitas tentativas. Tente mais tarde.'
+          : 'Nao foi possivel entrar agora.';
       rethrow;
     } finally {
       _isLoading = false;
@@ -142,7 +145,7 @@ class AuthController extends ChangeNotifier {
         return 'Sua sessão expirou. Entre de novo para excluir a conta.';
       }
       // 403 traz o motivo (senha errada, conta de administrador); o resto é falha de rede ou servidor.
-      return error.statusCode == 403
+      return error.statusCode == 403 || error.statusCode == 429
           ? _serverMessage(error.message) ?? 'Senha incorreta.'
           : 'Não deu para excluir agora. Tente de novo em instantes.';
     } catch (_) {

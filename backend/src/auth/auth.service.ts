@@ -12,6 +12,7 @@ import { UsersService } from '../users/users.service';
 import { type LoginDto } from './dto/login.dto';
 import { type RegisterDto } from './dto/register.dto';
 import { PrismaService } from '../persistence/prisma.service';
+import { PasswordAttemptLimiter } from './password-attempt-limiter';
 
 const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 15 * 60;
 const REFRESH_TOKEN_EXPIRES_IN_DAYS = 30;
@@ -24,6 +25,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
+    private readonly attempts: PasswordAttemptLimiter = new PasswordAttemptLimiter(),
   ) {}
 
   async register(input: RegisterDto) {
@@ -40,6 +42,9 @@ export class AuthService {
   }
 
   async login(input: LoginDto) {
+    // E-mail desconhecido também conta: senão o limite revelaria quais e-mails têm conta.
+    const attemptKey = `login:${input.email.trim().toLowerCase()}`;
+    this.attempts.consume(attemptKey);
     const user = await this.usersService.findByEmail(input.email);
 
     if (!user) {
@@ -53,6 +58,8 @@ export class AuthService {
       this.logger.warn(`Rejected login for user ${user.id}: invalid password`);
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    this.attempts.reset(attemptKey);
 
     const updatedUser = await this.usersService.markSuccessfulLogin(user.id);
     this.logger.log(`Authenticated user ${updatedUser.id}`);
@@ -123,6 +130,8 @@ export class AuthService {
       throw new UnauthorizedException('The provided session is no longer valid');
     }
 
+    const attemptKey = `delete:${user.id}`;
+    this.attempts.consume(attemptKey);
     // 403, não 401: o cliente trata 401 como sessão expirada e desconectaria a pessoa.
     if (!(await compare(password, user.passwordHash))) {
       throw new ForbiddenException('Senha incorreta.');
