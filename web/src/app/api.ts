@@ -1037,6 +1037,22 @@ export async function confirmEmailDestination(verificationToken: string) {
   });
 }
 
+export type EmailUnsubscribeCategory =
+  | 'all'
+  | 'price_drop'
+  | 'receipt_outcome'
+  | 'optimization';
+
+export async function unsubscribeEmail(
+  unsubscribeToken: string,
+  category: EmailUnsubscribeCategory,
+) {
+  return apiFetch<EmailDestinationResponse>('/notification-email-unsubscribe', {
+    method: 'POST',
+    body: JSON.stringify({ token: unsubscribeToken, category }),
+  });
+}
+
 export async function fetchNotificationPreferences(token: string) {
   return apiFetch<NotificationPreferencesResponse>(
     '/notification-preferences',

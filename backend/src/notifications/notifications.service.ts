@@ -1,9 +1,12 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 
 import {
   BadRequestException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   type Prisma,
@@ -16,6 +19,9 @@ import {
 } from '@prisma/client';
 
 import { PrismaService } from '../persistence/prisma.service';
+import { EMAIL_SENDER, type EmailSender } from './email/email-sender';
+import { confirmationEmail } from './email/email-templates';
+import { LogEmailSender } from './email/log-email-sender';
 
 type EmailUnsubscribeCategory =
   | 'all'
@@ -25,7 +31,12 @@ type EmailUnsubscribeCategory =
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(EMAIL_SENDER)
+    private readonly emailSender: EmailSender = new LogEmailSender(),
+  ) {}
 
   async list(userId: string, unreadOnly = false) {
     return this.prisma.userNotification.findMany({
@@ -107,11 +118,12 @@ export class NotificationsService {
   async requestEmailDestination(userId: string, email: string) {
     const normalizedEmail = this.normalizeEmail(email);
     const verificationToken = this.createToken();
-    const unsubscribeToken = this.createToken();
     const existing =
       await this.prisma.userEmailNotificationDestination.findUnique({
         where: { userId },
       });
+    const destinationId = existing?.id ?? randomUUID();
+    const unsubscribeToken = this.unsubscribeToken(destinationId);
 
     const destination = existing
       ? await this.prisma.userEmailNotificationDestination.update({
@@ -120,12 +132,14 @@ export class NotificationsService {
             email: normalizedEmail,
             status: 'pending',
             verificationTokenHash: this.hashToken(verificationToken),
+            unsubscribeTokenHash: this.hashToken(unsubscribeToken),
             verifiedAt: null,
             unsubscribedAt: null,
           },
         })
       : await this.prisma.userEmailNotificationDestination.create({
           data: {
+            id: destinationId,
             userId,
             email: normalizedEmail,
             status: 'pending',
@@ -136,9 +150,23 @@ export class NotificationsService {
 
     await this.updatePreferences(userId, { emailEnabled: false });
 
+    const confirmation = confirmationEmail(
+      `${this.webAppUrl()}/confirmar-email?token=${encodeURIComponent(verificationToken)}`,
+    );
+    const sent = await this.emailSender.send({
+      to: destination.email,
+      ...confirmation,
+    });
+    if (sent.failureReason) {
+      // O destino fica pendente: "Reenviar" gera outro link.
+      throw new ServiceUnavailableException(
+        'Nao foi possivel enviar o e-mail de confirmacao',
+      );
+    }
+
     return this.toEmailDestinationResponse(destination, {
       verificationToken,
-      unsubscribeToken: existing ? undefined : unsubscribeToken,
+      unsubscribeToken,
     });
   }
 
@@ -527,6 +555,19 @@ export class NotificationsService {
     );
   }
 
+  // Conferido de novo no envio: a tentativa pode ter ficado na fila (horário de silêncio, retry)
+  // depois que a pessoa desligou o canal ou descadastrou a categoria.
+  async deliveryAllowed(
+    userId: string,
+    channel: UserNotificationDeliveryChannel,
+    type: UserNotificationType,
+  ) {
+    const preferences = await this.getPreferences(userId);
+    const channelOn =
+      channel === 'email' ? preferences.emailEnabled : preferences.pushEnabled;
+    return channelOn && this.typeEnabled(preferences, type);
+  }
+
   private typeEnabled(
     preferences: {
       priceDropsEnabled: boolean;
@@ -791,6 +832,43 @@ export class NotificationsService {
     } catch {
       throw new BadRequestException('Timezone invalido');
     }
+  }
+
+  // Link de descadastro de todo e-mail: derivado do id do destino, porque só o hash fica no banco.
+  // Destino criado antes deste esquema tem hash de um token aleatório: o primeiro envio o atualiza.
+  async unsubscribeUrlFor(destination: {
+    id: string;
+    unsubscribeTokenHash: string;
+  }) {
+    const token = this.unsubscribeToken(destination.id);
+    const hash = this.hashToken(token);
+    if (destination.unsubscribeTokenHash !== hash) {
+      await this.prisma.userEmailNotificationDestination.update({
+        where: { id: destination.id },
+        data: { unsubscribeTokenHash: hash },
+      });
+    }
+    return `${this.webAppUrl()}/descadastrar-email?token=${encodeURIComponent(token)}`;
+  }
+
+  webAppUrl() {
+    return (process.env.WEB_APP_URL ?? 'http://localhost:5173').replace(
+      /\/+$/,
+      '',
+    );
+  }
+
+  private unsubscribeToken(destinationId: string) {
+    const secret =
+      process.env.EMAIL_LINK_SECRET ?? process.env.JWT_ACCESS_SECRET;
+    if (!secret) {
+      throw new Error(
+        'EMAIL_LINK_SECRET ou JWT_ACCESS_SECRET precisa estar definido',
+      );
+    }
+    return createHmac('sha256', secret)
+      .update(`unsubscribe:${destinationId}`)
+      .digest('base64url');
   }
 
   private createToken() {

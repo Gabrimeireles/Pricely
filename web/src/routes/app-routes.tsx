@@ -241,6 +241,16 @@ export const appRoutes: RouteObject[] = [
     },
   },
   {
+    path: '/descadastrar-email',
+    errorElement: <RouteErrorPage />,
+    lazy: async () => {
+      const { UnsubscribeEmailPage } = await import(
+        '@/public/unsubscribe-email-page'
+      );
+      return { Component: UnsubscribeEmailPage };
+    },
+  },
+  {
     path: '/criar-conta',
     errorElement: <RouteErrorPage />,
     lazy: async () => {

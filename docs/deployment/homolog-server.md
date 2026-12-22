@@ -54,7 +54,20 @@ PUBLIC_SEARCH_METRICS_RETENTION_DAYS=30
 PUBLIC_SEARCH_ALERT_COOLDOWN_MINUTES=60
 INCIDENT_WEBHOOK_URL=https://<accepted-incident-provider>/...
 INCIDENT_WEBHOOK_TIMEOUT_MS=5000
+RESEND_API_KEY=re_...
+EMAIL_FROM=Pricely <avisos@seu-dominio>
+EMAIL_LINK_SECRET=...
 ```
+
+E-mail: without `RESEND_API_KEY` the backend sends nothing and logs each e-mail
+(`email_not_sent_no_provider`). Outside production that counts as sent (the dev
+screen shows the confirmation link); in production it is a failure: registering
+an e-mail answers 503 and e-mail deliveries end as `email_provider_not_configured`.
+With it, `EMAIL_FROM` is required (a sender on a domain verified in Resend) and
+the backend refuses to start without it. `EMAIL_LINK_SECRET` signs the
+unsubscribe links; when absent `JWT_ACCESS_SECRET` is used, and changing either
+invalidates links already sent until the next e-mail rewrites them. Links point
+at `WEB_APP_URL`.
 
 Do not put CPF, receipt personal data, or local developer-only secrets in this file.
 

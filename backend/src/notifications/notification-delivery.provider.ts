@@ -11,6 +11,11 @@ export interface NotificationDeliveryRequest {
     provider?: string;
   };
   metadata?: Record<string, unknown>;
+  // Só no canal email: o endereço real e o link de descadastro (label é mascarado para log).
+  email?: {
+    to: string;
+    unsubscribeUrl: string;
+  };
 }
 
 export interface NotificationDeliveryResult {
