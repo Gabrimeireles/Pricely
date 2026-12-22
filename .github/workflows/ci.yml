@@ -177,13 +177,6 @@ jobs:
         run: flutter analyze
       - name: Test mobile
         run: flutter test
-      # O runner traz Java 25, que o Gradle 8.14 do projeto não suporta.
-      - name: Set up Java for Android build
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
       - name: Build debug APK
         if: github.event_name == 'workflow_dispatch'
         run: flutter build apk --debug
