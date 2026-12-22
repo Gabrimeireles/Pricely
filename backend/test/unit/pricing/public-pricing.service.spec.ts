@@ -17,6 +17,28 @@ describe('PublicPricingService', () => {
       },
       establishment: {
         count: jest.fn().mockResolvedValue(1),
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'est-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
+        ]),
+      },
+      catalogProduct: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'product-1',
+            name: 'Cafe torrado',
+            category: 'mercearia',
+            imageUrl: null,
+          },
+        ]),
+      },
+      productVariant: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'variant-1',
+            displayName: 'Cafe 500g',
+            imageUrl: 'https://example.com/cafe.png',
+          },
+        ]),
       },
       productOffer: {
         findMany: jest
@@ -26,6 +48,7 @@ describe('PublicPricingService', () => {
               id: 'offer-1',
               catalogProductId: 'product-1',
               productVariantId: 'variant-1',
+              establishmentId: 'est-1',
               displayName: 'Cafe 500g',
               packageLabel: '500 g',
               priceAmount: 15.9,
@@ -302,6 +325,7 @@ describe('PublicPricingService', () => {
       id,
       catalogProductId: `product-${id}`,
       productVariantId: `variant-${id}`,
+      establishmentId: 'store-1',
       displayName: variantName,
       packageLabel: '1 un',
       priceAmount,
@@ -325,14 +349,15 @@ describe('PublicPricingService', () => {
         neighborhood: 'Centro',
       },
     });
+    const offers = [
+      makeOffer('cafe', 'Cafe 500g', 16.9, 'mercearia'),
+      makeOffer('acucar', 'Acucar 1kg', 4.19, 'mercearia'),
+      makeOffer('arroz', 'Arroz 5kg', 20.9, 'mercearia'),
+    ];
     const findMany = jest
       .fn()
       .mockResolvedValueOnce([{ id: 'offer-cafe' }])
-      .mockResolvedValueOnce([
-        makeOffer('cafe', 'Cafe 500g', 16.9, 'mercearia'),
-        makeOffer('acucar', 'Acucar 1kg', 4.19, 'mercearia'),
-        makeOffer('arroz', 'Arroz 5kg', 20.9, 'mercearia'),
-      ]);
+      .mockResolvedValueOnce(offers);
     const prisma = {
       region: {
         findUnique: jest.fn().mockResolvedValue({
@@ -343,15 +368,34 @@ describe('PublicPricingService', () => {
           implantationStatus: 'active',
         }),
       },
+      // Cada findMany atende primeiro a busca por texto, depois as relações das ofertas.
       establishment: {
         count: jest.fn().mockResolvedValue(1),
-        findMany: jest.fn().mockResolvedValue([{ id: 'store-1' }]),
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'store-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
+        ]),
       },
       catalogProduct: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'product-cafe' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([{ id: 'product-cafe' }])
+          .mockResolvedValueOnce(
+            offers.map((offer) => ({
+              id: offer.catalogProductId,
+              ...offer.catalogProduct,
+            })),
+          ),
       },
       productVariant: {
-        findMany: jest.fn().mockResolvedValue([{ id: 'variant-cafe' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce([{ id: 'variant-cafe' }])
+          .mockResolvedValueOnce(
+            offers.map((offer) => ({
+              id: offer.productVariantId,
+              ...offer.productVariant,
+            })),
+          ),
       },
       productOffer: {
         findMany,
@@ -413,6 +457,10 @@ describe('PublicPricingService', () => {
           }),
         }),
       }),
+    );
+    // #518: include monta objetos aninhados por linha e não escala; relações vêm por id.
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ include: expect.anything() }),
     );
     expect(searchMetrics.record).toHaveBeenCalledWith(
       expect.objectContaining({
