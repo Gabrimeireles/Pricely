@@ -83,7 +83,35 @@ export class NotificationDeliveryExecutorService {
       return 'skipped';
     }
 
-    const request = await this.toDeliveryRequest(attempt);
+    let request: NotificationDeliveryRequest | null;
+    try {
+      if (
+        !(await this.notificationsService.deliveryAllowed(
+          attempt.userId,
+          attempt.channel,
+          attempt.notification.type,
+        ))
+      ) {
+        await this.notificationsService.markDeliveryFailed(attempt.id, {
+          reason: 'notification_delivery_preference_disabled',
+          retryable: false,
+        });
+        return 'failed';
+      }
+      request = await this.toDeliveryRequest(attempt);
+    } catch (error) {
+      // Falha ao montar o envio não pode travar o lote: conta como tentativa e volta para a fila.
+      await this.notificationsService.markDeliverySending(attempt.id);
+      await this.notificationsService.markDeliveryFailed(attempt.id, {
+        reason:
+          error instanceof Error
+            ? error.message
+            : 'notification_delivery_prepare_error',
+        retryable: true,
+        nextAttemptAt: this.nextRetryAt(attempt.attemptCount + 1),
+      });
+      return 'retrying';
+    }
     if (!request) {
       await this.notificationsService.markDeliveryFailed(attempt.id, {
         reason: 'notification_delivery_destination_unavailable',

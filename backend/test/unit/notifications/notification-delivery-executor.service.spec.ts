@@ -65,6 +65,7 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      deliveryAllowed: jest.fn().mockResolvedValue(true),
       unsubscribeUrlFor: jest
         .fn()
         .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
@@ -128,6 +129,7 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      deliveryAllowed: jest.fn().mockResolvedValue(true),
       unsubscribeUrlFor: jest
         .fn()
         .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
@@ -172,6 +174,7 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      deliveryAllowed: jest.fn().mockResolvedValue(true),
       unsubscribeUrlFor: jest
         .fn()
         .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
@@ -243,6 +246,72 @@ describe('SandboxNotificationDeliveryProvider', () => {
     );
     expect(JSON.stringify(logSpy.mock.calls)).not.toContain(
       'push-token-value-1234567890',
+    );
+  });
+
+  it('fails terminally without sending when the channel or category was turned off after queuing', async () => {
+    const attempt = buildAttempt();
+    const notificationsService = {
+      deliveryAllowed: jest.fn().mockResolvedValue(false),
+      unsubscribeUrlFor: jest.fn(),
+      markDeliverySending: jest.fn(),
+      markDeliveryDelivered: jest.fn(),
+      markDeliveryFailed: jest.fn().mockResolvedValue({}),
+    };
+    const provider = { deliver: jest.fn() };
+    const service = new NotificationDeliveryExecutorService(
+      {} as never,
+      notificationsService as never,
+      provider,
+    );
+
+    await expect(service.processAttempt(attempt as never)).resolves.toBe(
+      'failed',
+    );
+    expect(notificationsService.deliveryAllowed).toHaveBeenCalledWith(
+      attempt.userId,
+      'email',
+      attempt.notification.type,
+    );
+    expect(provider.deliver).not.toHaveBeenCalled();
+    expect(notificationsService.markDeliveryFailed).toHaveBeenCalledWith(
+      attempt.id,
+      { reason: 'notification_delivery_preference_disabled', retryable: false },
+    );
+  });
+
+  it('keeps the batch going when preparing one attempt throws', async () => {
+    const broken = buildAttempt();
+    const healthy = { ...buildAttempt(), id: 'attempt-2' };
+    const notificationsService = {
+      deliveryAllowed: jest.fn().mockResolvedValue(true),
+      unsubscribeUrlFor: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('db indisponivel'))
+        .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
+      markDeliverySending: jest.fn().mockResolvedValue({ attemptCount: 1 }),
+      markDeliveryDelivered: jest.fn().mockResolvedValue({}),
+      markDeliveryFailed: jest.fn().mockResolvedValue({}),
+    };
+    const service = new NotificationDeliveryExecutorService(
+      {
+        userNotificationDeliveryAttempt: {
+          findMany: jest.fn().mockResolvedValue([broken, healthy]),
+        },
+      } as never,
+      notificationsService as never,
+      { deliver: jest.fn().mockResolvedValue({ providerMessageId: 'm-2' }) },
+    );
+
+    await expect(service.processDueAttempts()).resolves.toEqual(
+      expect.objectContaining({ processed: 2, delivered: 1, retrying: 1 }),
+    );
+    expect(notificationsService.markDeliverySending).toHaveBeenCalledWith(
+      broken.id,
+    );
+    expect(notificationsService.markDeliveryFailed).toHaveBeenCalledWith(
+      broken.id,
+      expect.objectContaining({ reason: 'db indisponivel', retryable: true }),
     );
   });
 });

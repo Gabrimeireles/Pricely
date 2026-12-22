@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { ChannelNotificationDeliveryProvider } from '../../../src/notifications/channel-notification-delivery.provider';
+import { LogEmailSender } from '../../../src/notifications/email/log-email-sender';
 import { ResendEmailSender } from '../../../src/notifications/email/resend-email-sender';
 import { NotificationsService } from '../../../src/notifications/notifications.service';
 
@@ -41,6 +42,9 @@ describe('envio de e-mail', () => {
       expect((init.headers as Record<string, string>).Authorization).toBe(
         'Bearer re_test',
       );
+      expect(
+        (init.headers as Record<string, string>)['Idempotency-Key'],
+      ).toBeUndefined();
       expect(JSON.parse(init.body as string)).toEqual(
         expect.objectContaining({
           from: 'Pricely <avisos@pricely.test>',
@@ -68,12 +72,62 @@ describe('envio de e-mail', () => {
       },
     );
 
+    it('sends the idempotency key so a retry does not mail twice', async () => {
+      const fetchMock = jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValue(new Response('{}', { status: 200 }));
+
+      await sender.send({
+        ...message,
+        idempotencyKey: 'notification-delivery-a1',
+      });
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect((init.headers as Record<string, string>)['Idempotency-Key']).toBe(
+        'notification-delivery-a1',
+      );
+    });
+
     it('treats a network error as retryable', async () => {
       jest.spyOn(global, 'fetch').mockRejectedValue(new Error('ECONNRESET'));
 
       await expect(sender.send(message)).resolves.toEqual({
         failureReason: expect.stringContaining('ECONNRESET'),
         retryable: true,
+      });
+    });
+  });
+
+  describe('LogEmailSender', () => {
+    const previous = process.env.NODE_ENV;
+    afterEach(() => {
+      process.env.NODE_ENV = previous;
+    });
+
+    it('counts as sent outside production', async () => {
+      process.env.NODE_ENV = 'development';
+      await expect(
+        new LogEmailSender().send({
+          to: 'ana@exemplo.com',
+          subject: 's',
+          text: 't',
+          html: 'h',
+        }),
+      ).resolves.toEqual({ id: 'log-only' });
+    });
+
+    it('is a terminal failure in production, so nothing pretends the mail went out', async () => {
+      process.env.NODE_ENV = 'production';
+      await expect(
+        new LogEmailSender().send({
+          to: 'ana@exemplo.com',
+          subject: 's',
+          text: 't',
+          html: 'h',
+        }),
+      ).resolves.toEqual({
+        failureReason: 'email_provider_not_configured',
+        retryable: false,
       });
     });
   });
@@ -124,12 +178,10 @@ describe('envio de e-mail', () => {
     it('answers 503 and keeps the destination pending when the confirmation cannot be sent', async () => {
       const prisma = prismaWith();
       const emailSender = {
-        send: jest
-          .fn()
-          .mockResolvedValue({
-            failureReason: 'resend_http_503',
-            retryable: true,
-          }),
+        send: jest.fn().mockResolvedValue({
+          failureReason: 'resend_http_503',
+          retryable: true,
+        }),
       };
       const service = new NotificationsService(prisma, emailSender);
 
@@ -231,6 +283,7 @@ describe('envio de e-mail', () => {
           unsubscribeUrl: 'https://app.pricely.test/descadastrar-email?token=u',
         }),
       );
+      expect(sent.idempotencyKey).toBe('notification-delivery-attempt-1');
       expect(sent.html).toContain('Arroz caiu &lt;de&gt; preço.');
       expect(sent.text).toContain(
         'https://app.pricely.test/descadastrar-email?token=u',
@@ -239,12 +292,10 @@ describe('envio de e-mail', () => {
 
     it('passes the sender retryable flag through on failure', async () => {
       const { provider: p } = provider(
-        jest
-          .fn()
-          .mockResolvedValue({
-            failureReason: 'resend_http_429',
-            retryable: true,
-          }),
+        jest.fn().mockResolvedValue({
+          failureReason: 'resend_http_429',
+          retryable: true,
+        }),
       );
 
       await expect(

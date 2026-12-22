@@ -59,8 +59,10 @@ EMAIL_FROM=Pricely <avisos@seu-dominio>
 EMAIL_LINK_SECRET=...
 ```
 
-E-mail: without `RESEND_API_KEY` the backend sends nothing and only logs each
-e-mail (`email_not_sent_no_provider`), so confirmation links never reach users.
+E-mail: without `RESEND_API_KEY` the backend sends nothing and logs each e-mail
+(`email_not_sent_no_provider`). Outside production that counts as sent (the dev
+screen shows the confirmation link); in production it is a failure: registering
+an e-mail answers 503 and e-mail deliveries end as `email_provider_not_configured`.
 With it, `EMAIL_FROM` is required (a sender on a domain verified in Resend) and
 the backend refuses to start without it. `EMAIL_LINK_SECRET` signs the
 unsubscribe links; when absent `JWT_ACCESS_SECRET` is used, and changing either

@@ -4,6 +4,8 @@ export interface EmailMessage {
   text: string;
   html: string;
   unsubscribeUrl?: string;
+  // Repetir com a mesma chave não manda outro e-mail (o provedor guarda por 24h).
+  idempotencyKey?: string;
 }
 
 export interface EmailSendResult {

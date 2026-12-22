@@ -31,6 +31,7 @@ export class ChannelNotificationDeliveryProvider implements NotificationDelivery
     const sent = await this.emailSender.send({
       to: request.email.to,
       unsubscribeUrl: request.email.unsubscribeUrl,
+      idempotencyKey: `notification-delivery-${request.attemptId}`,
       ...notificationEmail({
         title: request.title,
         message: request.message,

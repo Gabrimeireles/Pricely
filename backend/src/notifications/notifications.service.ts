@@ -555,6 +555,19 @@ export class NotificationsService {
     );
   }
 
+  // Conferido de novo no envio: a tentativa pode ter ficado na fila (horário de silêncio, retry)
+  // depois que a pessoa desligou o canal ou descadastrou a categoria.
+  async deliveryAllowed(
+    userId: string,
+    channel: UserNotificationDeliveryChannel,
+    type: UserNotificationType,
+  ) {
+    const preferences = await this.getPreferences(userId);
+    const channelOn =
+      channel === 'email' ? preferences.emailEnabled : preferences.pushEnabled;
+    return channelOn && this.typeEnabled(preferences, type);
+  }
+
   private typeEnabled(
     preferences: {
       priceDropsEnabled: boolean;
