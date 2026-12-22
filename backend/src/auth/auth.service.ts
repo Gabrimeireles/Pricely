@@ -155,7 +155,7 @@ export class AuthService {
       const jobIds = [...receipts, ...runs].map((row) => row.jobId as string);
       await tx.processingJob.deleteMany({ where: { id: { in: jobIds } } });
       await tx.userAccount.deleteMany({ where: { id: user.id } });
-    });
+    }, { timeout: 30_000 }); // a cascata de uma conta com muitos dados passa dos 5 s padrão
     this.logger.log(`Deleted account ${user.id}`);
   }
 

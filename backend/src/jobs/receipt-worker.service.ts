@@ -49,12 +49,12 @@ export class ReceiptWorkerService implements OnModuleInit, OnModuleDestroy {
       },
     );
 
-    this.worker.on('completed', async (job) => {
+    this.worker.on('completed', this.guarded('completed', async (job) => {
       this.logger.log(`Completed receipt job ${job.id} for record ${job.data.receiptRecordId}`);
       await this.processingJobsService.markCompleted(job.data.processingJobId);
-    });
+    }));
 
-    this.worker.on('failed', async (job, error) => {
+    this.worker.on('failed', this.guarded('failed', async (job, error) => {
       if (!job) {
         return;
       }
@@ -74,7 +74,21 @@ export class ReceiptWorkerService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `Receipt worker failed for record ${job.data.receiptRecordId}: ${message}`,
       );
-    });
+    }));
+  }
+
+  // Erro dentro de um listener async do BullMQ vira rejeição sem tratamento e derruba o Node
+  // (ex.: a conta excluída no meio do processamento). Registra e segue.
+  private guarded<Args extends unknown[]>(
+    event: string,
+    handler: (...args: Args) => Promise<void>,
+  ): (...args: Args) => Promise<void> {
+    return (...args) =>
+      handler(...args).catch((error: unknown) => {
+        this.logger.error(
+          `${event} handler failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
   }
 
   async onModuleDestroy() {

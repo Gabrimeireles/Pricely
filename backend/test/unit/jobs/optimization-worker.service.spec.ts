@@ -201,4 +201,49 @@ describe('OptimizationWorkerService', () => {
     expect(prisma.optimizationRun.update).not.toHaveBeenCalled();
     expect(optimizationRunProcessor.process).not.toHaveBeenCalled();
   });
+
+  it('erro no handler de falha (conta excluída no meio) não vira rejeição sem tratamento', async () => {
+    const processingJobsService = {
+      markRunning: jest.fn(),
+      markCompleted: jest.fn(),
+      markRetrying: jest.fn(),
+      markFailed: jest.fn().mockResolvedValue(undefined),
+    };
+    const prisma = {
+      optimizationRun: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'run-4', userId: 'gone' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    const notificationsService = {
+      create: jest.fn().mockRejectedValue(new Error('Foreign key constraint violated')),
+    };
+    const service = new OptimizationWorkerService(
+      {} as never,
+      prisma as never,
+      { refundOptimizationToken: jest.fn().mockResolvedValue(null) } as never,
+      processingJobsService as never,
+      { process: jest.fn() } as never,
+      notificationsService as never,
+    );
+    service.onModuleInit();
+    const worker = bullmq.__workers[0];
+
+    await expect(
+      worker.handlers.get('failed')(
+        {
+          id: 'bull-4',
+          attemptsMade: 3,
+          opts: { attempts: 3 },
+          data: {
+            shoppingListId: 'list-4',
+            processingJobId: 'processing-4',
+            optimizationRunId: 'run-4',
+          },
+        },
+        new Error('fatal'),
+      ),
+    ).resolves.toBeUndefined();
+    expect(notificationsService.create).toHaveBeenCalled();
+  });
 });

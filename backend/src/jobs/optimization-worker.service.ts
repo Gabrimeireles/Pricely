@@ -73,14 +73,14 @@ export class OptimizationWorkerService
       },
     );
 
-    this.worker.on('completed', async (job) => {
+    this.worker.on('completed', this.guarded('completed', async (job) => {
       this.logger.log(
         `Completed optimization job ${job.id} for run ${job.data.optimizationRunId}`,
       );
       await this.processingJobsService.markCompleted(job.data.processingJobId);
-    });
+    }));
 
-    this.worker.on('failed', async (job, error) => {
+    this.worker.on('failed', this.guarded('failed', async (job, error) => {
       if (!job) {
         return;
       }
@@ -149,7 +149,21 @@ export class OptimizationWorkerService
       this.logger.error(
         `Optimization worker failed for run ${job.data.optimizationRunId} after ${job.attemptsMade} attempts: ${message}`,
       );
-    });
+    }));
+  }
+
+  // Erro dentro de um listener async do BullMQ vira rejeição sem tratamento e derruba o Node
+  // (ex.: a conta excluída no meio do processamento). Registra e segue.
+  private guarded<Args extends unknown[]>(
+    event: string,
+    handler: (...args: Args) => Promise<void>,
+  ): (...args: Args) => Promise<void> {
+    return (...args) =>
+      handler(...args).catch((error: unknown) => {
+        this.logger.error(
+          `${event} handler failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
   }
 
   async onModuleDestroy() {
