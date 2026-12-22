@@ -148,6 +148,12 @@ class NotificationReleasePrismaMock {
         ) ?? null,
       ),
     ),
+    // O primeiro envio grava o hash do link de descadastro derivado do id.
+    update: jest.fn(({ where, data }) => {
+      const destination = this.emailDestinations.find((d) => d.id === where.id);
+      Object.assign(destination ?? {}, data);
+      return Promise.resolve(destination);
+    }),
   };
 
   readonly userPushDevice = {
@@ -324,6 +330,11 @@ async function createReleaseNotification(service: NotificationsService) {
 }
 
 describe('notification delivery release coverage', () => {
+  // Links de descadastro são HMAC do id do destino com este segredo.
+  beforeAll(() => {
+    process.env.EMAIL_LINK_SECRET = 'test-email-link-secret';
+  });
+
   afterEach(() => {
     jest.useRealTimers();
   });

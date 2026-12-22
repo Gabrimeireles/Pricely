@@ -1,6 +1,11 @@
 import { NotificationsService } from '../../../src/notifications/notifications.service';
 
 describe('NotificationsService', () => {
+  // Links de descadastro são HMAC do id do destino com este segredo.
+  beforeAll(() => {
+    process.env.EMAIL_LINK_SECRET = 'test-email-link-secret';
+  });
+
   it('respects category preferences before creating an in-app notification', async () => {
     const prisma = {
       userNotificationPreference: {

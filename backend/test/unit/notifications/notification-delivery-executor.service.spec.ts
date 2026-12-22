@@ -52,6 +52,11 @@ function buildAttempt(overrides: Record<string, unknown> = {}) {
 }
 
 describe('NotificationDeliveryExecutorService', () => {
+  // Links de descadastro são HMAC do id do destino com este segredo.
+  beforeAll(() => {
+    process.env.EMAIL_LINK_SECRET = 'test-email-link-secret';
+  });
+
   it('delivers due email attempts through the provider and records provider message id', async () => {
     const attempt = buildAttempt();
     const prisma = {
@@ -60,6 +65,9 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      unsubscribeUrlFor: jest
+        .fn()
+        .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
       markDeliverySending: jest
         .fn()
         .mockResolvedValue({ ...attempt, attemptCount: 1, status: 'sending' }),
@@ -92,7 +100,11 @@ describe('NotificationDeliveryExecutorService', () => {
         destination: {
           id: 'destination-1',
           label: 'cl***@pricely.local',
-          provider: 'sandbox-email',
+          provider: 'email',
+        },
+        email: {
+          to: 'cliente@pricely.local',
+          unsubscribeUrl: 'http://localhost:5173/descadastrar-email?token=t',
         },
       }),
     );
@@ -116,6 +128,9 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      unsubscribeUrlFor: jest
+        .fn()
+        .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
       markDeliverySending: jest.fn(),
       markDeliveryDelivered: jest.fn(),
       markDeliveryFailed: jest.fn().mockResolvedValue({}),
@@ -157,6 +172,9 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     };
     const notificationsService = {
+      unsubscribeUrlFor: jest
+        .fn()
+        .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
       markDeliverySending: jest
         .fn()
         .mockResolvedValue({ ...attempt, attemptCount: 2, status: 'sending' }),
