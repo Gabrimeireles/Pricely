@@ -27,10 +27,21 @@ class _PricelyAppState extends State<PricelyApp> {
         ? Future.value(widget.services)
         : AppServices.createDefault();
     _servicesFuture.then(
-      (services) => services.pushNotificationController?.start(
-        onOpenRoute: (route) => _navigatorKey.currentState?.pushNamed(route),
-      ),
+      (services) =>
+          services.pushNotificationController?.start(onOpenRoute: _openRoute),
     );
+  }
+
+  // O toque que abriu o app pode chegar antes do MaterialApp existir: espera o próximo quadro.
+  void _openRoute(String route) {
+    final navigator = _navigatorKey.currentState;
+    if (navigator != null) {
+      navigator.pushNamed(route);
+      return;
+    }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _openRoute(route))
+      ..scheduleFrame();
   }
 
   @override

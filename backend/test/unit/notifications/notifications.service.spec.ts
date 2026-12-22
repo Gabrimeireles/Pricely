@@ -463,6 +463,19 @@ describe('NotificationsService', () => {
     );
   });
 
+  it('ignores a deactivation for a device that no longer exists', async () => {
+    const prisma = {
+      userPushDevice: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn(),
+      },
+    } as any;
+    const service = new NotificationsService(prisma);
+
+    await expect(service.deactivatePushDevice('apagado')).resolves.toBeNull();
+    expect(prisma.userPushDevice.update).not.toHaveBeenCalled();
+  });
+
   it('revokes push devices and disables push when no active device remains', async () => {
     const prisma = {
       userPushDevice: {

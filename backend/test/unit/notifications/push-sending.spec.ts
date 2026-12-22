@@ -135,6 +135,29 @@ describe('push', () => {
       );
     });
 
+    it('does not deactivate on a 404 without UNREGISTERED (wrong project, API off)', async () => {
+      jest
+        .spyOn(global, 'fetch')
+        .mockResolvedValueOnce(json({ access_token: 't', expires_in: 3600 }))
+        .mockResolvedValue(
+          json(
+            {
+              error: {
+                status: 'NOT_FOUND',
+                message: 'Requested entity was not found.',
+              },
+            },
+            404,
+          ),
+        );
+
+      await expect(
+        new FcmPushSender({ serviceAccount }).send(message),
+      ).resolves.toEqual(
+        expect.objectContaining({ invalidToken: false, retryable: false }),
+      );
+    });
+
     it.each([429, 503])('retries HTTP %i', async (status) => {
       jest
         .spyOn(global, 'fetch')
@@ -246,13 +269,11 @@ describe('push', () => {
         deactivatePushDevice: jest.fn().mockResolvedValue({}),
       };
       const pushSender = {
-        send: jest
-          .fn()
-          .mockResolvedValue({
-            failureReason: 'fcm_http_404',
-            retryable: false,
-            invalidToken: true,
-          }),
+        send: jest.fn().mockResolvedValue({
+          failureReason: 'fcm_http_404',
+          retryable: false,
+          invalidToken: true,
+        }),
       };
       const p = new ChannelNotificationDeliveryProvider(
         pushSender,

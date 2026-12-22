@@ -321,10 +321,10 @@ export class NotificationsService {
 
   // O FCM respondeu que o token não vale mais.
   async deactivatePushDevice(deviceId: string) {
-    const device = await this.prisma.userPushDevice.findUniqueOrThrow({
+    const device = await this.prisma.userPushDevice.findUnique({
       where: { id: deviceId },
     });
-    return this.deactivate(device);
+    return device ? this.deactivate(device) : null;
   }
 
   private async deactivate(device: { id: string; userId: string }) {

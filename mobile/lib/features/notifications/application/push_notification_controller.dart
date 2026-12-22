@@ -76,30 +76,17 @@ class PushNotificationController {
 
   Future<void> _sync() async {
     final accessToken = _auth.isAuthenticated ? _auth.accessToken : null;
-    if (accessToken == _sessionToken) {
+    if (accessToken == null) {
+      await _signedOut();
       return;
     }
-    final previousToken = _sessionToken;
-    final previousDevice = _deviceId;
-    _sessionToken = accessToken;
-    _deviceId = null;
-
-    if (previousToken != null && previousDevice != null) {
-      // O token de acesso antigo ainda vale no servidor logo após o logout.
-      try {
-        await _gateway.revokePushDevice(
-          accessToken: previousToken,
-          deviceId: previousDevice,
-        );
-      } on Object {
-        // Sem rede no logout: o envio seguinte falha no FCM e o backend desativa o aparelho.
-      }
-      if (accessToken == null) {
-        await _client.unregister();
-        _installationId = null;
-      }
+    // Sem aparelho registrado (falha de rede, troca de sessão) tenta de novo a cada mudança de sessão.
+    if (accessToken == _sessionToken && _deviceId != null) {
+      return;
     }
-    if (accessToken == null || _permissionDenied) {
+    // Troca de usuário não revoga: o upsert do backend passa o aparelho para a sessão nova.
+    _sessionToken = accessToken;
+    if (_permissionDenied) {
       return;
     }
     if (!await _client.requestPermission()) {
@@ -112,6 +99,29 @@ class PushNotificationController {
       await _register(known);
     }
     await _client.register();
+  }
+
+  Future<void> _signedOut() async {
+    final previousToken = _sessionToken;
+    final previousDevice = _deviceId;
+    _sessionToken = null;
+    _deviceId = null;
+    if (previousToken == null) {
+      return;
+    }
+    if (previousDevice != null) {
+      // O token de acesso antigo ainda vale no servidor logo após o logout.
+      try {
+        await _gateway.revokePushDevice(
+          accessToken: previousToken,
+          deviceId: previousDevice,
+        );
+      } on Object {
+        // Sem rede no logout: o envio seguinte falha no FCM e o backend desativa o aparelho.
+      }
+    }
+    await _client.unregister();
+    _installationId = null;
   }
 
   Future<void> _register(String installationId) async {

@@ -77,10 +77,11 @@ export class FcmPushSender implements PushSender {
     if (response.status === 401) {
       this.accessToken = undefined;
     }
-    // 404 UNREGISTERED: o app foi desinstalado ou o token expirou.
-    const invalidToken =
-      response.status === 404 ||
-      /UNREGISTERED|registration-token-not-registered/.test(text);
+    // Só o código UNREGISTERED diz que o aparelho sumiu; um 404 sem ele (projeto errado, API
+    // desligada) é configuração, e desativar ali apagaria todos os aparelhos.
+    const invalidToken = /UNREGISTERED|registration-token-not-registered/.test(
+      text,
+    );
     return {
       failureReason: `fcm_http_${response.status}: ${text}`,
       retryable:
