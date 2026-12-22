@@ -1,6 +1,7 @@
 import { Logger, NotFoundException } from '@nestjs/common';
 
 import { PublicPricingService } from '../../../src/pricing/application/public-pricing.service';
+import { PrismaRegionalOfferRanking } from '../../../src/pricing/application/regional-offer-ranking';
 
 describe('PublicPricingService', () => {
   it('projects regional offers and product detail from active data only', async () => {
@@ -17,9 +18,11 @@ describe('PublicPricingService', () => {
       },
       establishment: {
         count: jest.fn().mockResolvedValue(1),
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'est-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 'est-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
+          ]),
       },
       catalogProduct: {
         findMany: jest.fn().mockResolvedValue([
@@ -43,6 +46,37 @@ describe('PublicPricingService', () => {
       productOffer: {
         findMany: jest
           .fn()
+          .mockResolvedValueOnce([
+            {
+              id: 'offer-1',
+              catalogProductId: 'product-1',
+              productVariantId: 'variant-1',
+              establishmentId: 'est-1',
+              displayName: 'Cafe 500g',
+              packageLabel: '500 g',
+              priceAmount: 15.9,
+              basePriceAmount: 18.9,
+              promotionalPriceAmount: 15.9,
+              sourceType: 'admin',
+              sourceReference: 'Painel admin',
+              observedAt: new Date('2026-04-27T10:00:00Z'),
+              confidenceLevel: 'high',
+              catalogProduct: {
+                name: 'Cafe torrado',
+                category: 'mercearia',
+                imageUrl: null,
+              },
+              productVariant: {
+                displayName: 'Cafe 500g',
+                imageUrl: 'https://example.com/cafe.png',
+              },
+              establishment: {
+                unitName: 'Mercado Centro',
+                neighborhood: 'Centro',
+              },
+            },
+          ])
+          // a mesma lista atende o ranking e a página
           .mockResolvedValueOnce([
             {
               id: 'offer-1',
@@ -133,7 +167,10 @@ describe('PublicPricingService', () => {
       },
     };
 
-    const service = new PublicPricingService(prisma as never);
+    const service = new PublicPricingService(
+      prisma as never,
+      new PrismaRegionalOfferRanking(prisma as never),
+    );
 
     await expect(service.listRegionOffers('sao-paulo-sp')).resolves.toEqual({
       region: {
@@ -287,7 +324,10 @@ describe('PublicPricingService', () => {
       },
     };
 
-    const service = new PublicPricingService(prisma as never);
+    const service = new PublicPricingService(
+      prisma as never,
+      new PrismaRegionalOfferRanking(prisma as never),
+    );
 
     await expect(service.getOfferDetail('offer-cheap')).resolves.toEqual(
       expect.objectContaining({
@@ -357,7 +397,8 @@ describe('PublicPricingService', () => {
     const findMany = jest
       .fn()
       .mockResolvedValueOnce([{ id: 'offer-cafe' }])
-      .mockResolvedValueOnce(offers);
+      .mockResolvedValueOnce(offers)
+      .mockResolvedValueOnce([offers[0]]);
     const prisma = {
       region: {
         findUnique: jest.fn().mockResolvedValue({
@@ -368,34 +409,42 @@ describe('PublicPricingService', () => {
           implantationStatus: 'active',
         }),
       },
-      // Cada findMany atende primeiro a busca por texto, depois as relações das ofertas.
+      // Busca por id devolve as relações das ofertas; sem id é a busca por texto.
       establishment: {
         count: jest.fn().mockResolvedValue(1),
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'store-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            {
+              id: 'store-1',
+              unitName: 'Mercado Centro',
+              neighborhood: 'Centro',
+            },
+          ]),
       },
       catalogProduct: {
-        findMany: jest
-          .fn()
-          .mockResolvedValueOnce([{ id: 'product-cafe' }])
-          .mockResolvedValueOnce(
-            offers.map((offer) => ({
-              id: offer.catalogProductId,
-              ...offer.catalogProduct,
-            })),
+        findMany: jest.fn(({ where }: { where: { id?: unknown } }) =>
+          Promise.resolve(
+            where.id
+              ? offers.map((offer) => ({
+                  id: offer.catalogProductId,
+                  ...offer.catalogProduct,
+                }))
+              : [{ id: 'product-cafe' }],
           ),
+        ),
       },
       productVariant: {
-        findMany: jest
-          .fn()
-          .mockResolvedValueOnce([{ id: 'variant-cafe' }])
-          .mockResolvedValueOnce(
-            offers.map((offer) => ({
-              id: offer.productVariantId,
-              ...offer.productVariant,
-            })),
+        findMany: jest.fn(({ where }: { where: { id?: unknown } }) =>
+          Promise.resolve(
+            where.id
+              ? offers.map((offer) => ({
+                  id: offer.productVariantId,
+                  ...offer.productVariant,
+                }))
+              : [{ id: 'variant-cafe' }],
           ),
+        ),
       },
       productOffer: {
         findMany,
@@ -410,6 +459,7 @@ describe('PublicPricingService', () => {
     };
     const service = new PublicPricingService(
       prisma as never,
+      new PrismaRegionalOfferRanking(prisma as never),
       searchMetrics as never,
     );
 
@@ -510,11 +560,15 @@ describe('PublicPricingService', () => {
       productOffer: {
         findMany: jest
           .fn()
+          .mockResolvedValue([])
           .mockResolvedValueOnce(broadCandidates)
           .mockImplementationOnce(finalFindMany),
       },
     };
-    const service = new PublicPricingService(prisma as never);
+    const service = new PublicPricingService(
+      prisma as never,
+      new PrismaRegionalOfferRanking(prisma as never),
+    );
 
     await service.listRegionOffers('sao-paulo-sp', { query: 'produto' });
 
@@ -554,7 +608,10 @@ describe('PublicPricingService', () => {
       },
     };
 
-    const service = new PublicPricingService(prisma as never);
+    const service = new PublicPricingService(
+      prisma as never,
+      new PrismaRegionalOfferRanking(prisma as never),
+    );
 
     await expect(service.listRegionOffers('inactive-region')).rejects.toThrow(
       NotFoundException,

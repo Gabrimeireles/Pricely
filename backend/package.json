@@ -21,6 +21,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\"",
     "test": "jest --passWithNoTests",
+    "test:db": "jest --testRegex \"test/database/.*\\\\.db-spec\\\\.ts$\"",
     "test:watch": "jest --watch"
   },
   "dependencies": {
