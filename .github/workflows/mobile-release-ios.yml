@@ -81,13 +81,16 @@ jobs:
             </dict>
           </dict></plist>
           PLIST
-          # O projeto usa assinatura automática sem time; o Flutter repassa FLUTTER_XCODE_* ao xcodebuild.
+          # O projeto usa assinatura automática sem time. A assinatura manual vai só no target Runner,
+          # pelo Release.xcconfig (a base dele): FLUTTER_XCODE_* valeria também para os targets dos
+          # plugins, e o Xcode recusa perfil de provisionamento neles.
           {
-            echo "FLUTTER_XCODE_CODE_SIGN_STYLE=Manual"
-            echo "FLUTTER_XCODE_DEVELOPMENT_TEAM=$TEAM_ID"
-            echo "FLUTTER_XCODE_PROVISIONING_PROFILE_SPECIFIER=$name"
-            echo "FLUTTER_XCODE_CODE_SIGN_IDENTITY=Apple Distribution"
-          } >> "$GITHUB_ENV"
+            echo ""
+            echo "CODE_SIGN_STYLE=Manual"
+            echo "DEVELOPMENT_TEAM=$TEAM_ID"
+            echo "PROVISIONING_PROFILE_SPECIFIER=$name"
+            echo "CODE_SIGN_IDENTITY[sdk=iphoneos*]=Apple Distribution"
+          } >> ios/Flutter/Release.xcconfig
 
       # O número de build cresce a cada execução (a App Store recusa número repetido).
       - name: Build iOS release
