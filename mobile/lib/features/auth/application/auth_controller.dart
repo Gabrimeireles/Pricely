@@ -65,7 +65,10 @@ class AuthController extends ChangeNotifier {
       _currentUser = session.user;
       await _cacheService.saveAuthToken(session.accessToken);
     } catch (error) {
-      _errorMessage = 'Nao foi possivel entrar agora.';
+      // 429: o servidor diz quanto tempo esperar depois de muitas senhas erradas.
+      _errorMessage = error is ApiException && error.statusCode == 429
+          ? _serverMessage(error.message) ?? 'Muitas tentativas. Tente mais tarde.'
+          : 'Nao foi possivel entrar agora.';
       rethrow;
     } finally {
       _isLoading = false;

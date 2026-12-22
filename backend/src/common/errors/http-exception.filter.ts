@@ -56,6 +56,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else {
         this.logger.warn(logLine);
       }
+      const retryAfter = (payload as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+      if (statusCode === HttpStatus.TOO_MANY_REQUESTS && typeof retryAfter === 'number') {
+        response.setHeader('Retry-After', String(retryAfter));
+      }
 
       response.status(statusCode).json({
         statusCode,

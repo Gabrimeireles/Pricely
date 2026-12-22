@@ -11,6 +11,8 @@ function resolveJwtSecret(): string {
   return process.env.JWT_ACCESS_SECRET ?? 'changeme-local-secret';
 }
 
+import { PasswordAttemptLimiter } from './password-attempt-limiter';
+
 @Module({
   imports: [
     UsersModule,
@@ -25,7 +27,7 @@ function resolveJwtSecret(): string {
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, RolesGuard],
+  providers: [AuthService, JwtStrategy, RolesGuard, PasswordAttemptLimiter],
   exports: [AuthService, JwtModule, PassportModule, JwtStrategy, RolesGuard],
 })
 export class AuthModule {}

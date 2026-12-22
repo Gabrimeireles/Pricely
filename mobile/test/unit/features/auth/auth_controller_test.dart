@@ -288,4 +288,33 @@ void main() {
       expect(controller.isAuthenticated, isTrue);
     });
   });
+
+  test('too many wrong passwords shows the wait from the server', () async {
+    final controller = AuthController(
+      cacheService: LocalCacheService(InMemoryKeyValueStore()),
+      backendGateway: PricelyBackendGateway(
+        HttpApiClient(
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'statusCode': 429,
+                'error': {
+                  'message':
+                      'Muitas tentativas com senha errada. Tente de novo em 15 min.',
+                  'retryAfterSeconds': 900,
+                },
+              }),
+              429,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await expectLater(
+      controller.signIn(email: 'a@pricely.app', password: 'errada-123'),
+      throwsA(isA<ApiException>()),
+    );
+    expect(controller.errorMessage, contains('15 min'));
+  });
 }
