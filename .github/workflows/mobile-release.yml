@@ -112,7 +112,8 @@ jobs:
         run: |
           set -euo pipefail
           bundle=build/app/outputs/bundle/release/app-release.aab
-          jarsigner -verify -certs "$bundle" | tail -3
+          # jarsigner sai 0 até com o pacote sem assinatura: a prova é a linha "jar verified.".
+          jarsigner -verify "$bundle" | grep -x "jar verified."
           keytool -printcert -jarfile "$bundle" | grep -E "Owner|SHA256:" | head -2
 
       - name: Upload app bundle
