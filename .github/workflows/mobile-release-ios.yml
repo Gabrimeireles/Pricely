@@ -1,0 +1,128 @@
+name: Mobile release (iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: "Ensaio: compila o release sem assinatura (não gera IPA para a loja)"
+        type: boolean
+        default: false
+  # Runner macOS custa 10x os minutos do Linux em repo privado: nos PRs só quando o iOS muda.
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/mobile-release-ios.yml
+      - mobile/ios/**
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      REHEARSAL: ${{ github.event_name == 'pull_request' || inputs.rehearsal }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install mobile dependencies
+        run: flutter pub get
+
+      - name: Install signing certificate and profile
+        if: env.REHEARSAL != 'true'
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in CERTIFICATE_BASE64 CERTIFICATE_PASSWORD PROFILE_BASE64 TEAM_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Segredo de assinatura do iOS ausente ($name). Veja docs/release/mobile-ios.md."
+              exit 1
+            fi
+          done
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$keychain_password"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          profile="$RUNNER_TEMP/profile.mobileprovision"
+          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$profile"
+          uuid="$(security cms -D -i "$profile" | plutil -extract UUID raw -)"
+          name="$(security cms -D -i "$profile" | plutil -extract Name raw -)"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$uuid.mobileprovision"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict>
+              <key>dev.grmeireles.pricely</key><string>$name</string>
+            </dict>
+          </dict></plist>
+          PLIST
+          # O projeto usa assinatura automática sem time; o Flutter repassa FLUTTER_XCODE_* ao xcodebuild.
+          {
+            echo "FLUTTER_XCODE_CODE_SIGN_STYLE=Manual"
+            echo "FLUTTER_XCODE_DEVELOPMENT_TEAM=$TEAM_ID"
+            echo "FLUTTER_XCODE_PROVISIONING_PROFILE_SPECIFIER=$name"
+            echo "FLUTTER_XCODE_CODE_SIGN_IDENTITY=Apple Distribution"
+          } >> "$GITHUB_ENV"
+
+      # O número de build cresce a cada execução (a App Store recusa número repetido).
+      - name: Build iOS release
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          PRICELY_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRICELY_API_BASE_URL" ]; then
+            echo "::error::Variável VITE_API_BASE_URL do repositório vazia: o app apontaria para o emulador."
+            exit 1
+          fi
+          defines=(
+            --build-number="$BUILD_NUMBER"
+            --dart-define=PRICELY_API_BASE_URL="$PRICELY_API_BASE_URL"
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY"
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID"
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID"
+            --dart-define=FIREBASE_IOS_APP_ID="$FIREBASE_IOS_APP_ID"
+          )
+          if [ "$REHEARSAL" = "true" ]; then
+            flutter build ios --release --no-codesign "${defines[@]}"
+          else
+            flutter build ipa --release --export-options-plist="$RUNNER_TEMP/ExportOptions.plist" "${defines[@]}"
+          fi
+
+      - name: Upload IPA
+        if: env.REHEARSAL != 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: pricely-ios-${{ github.run_number }}
+          path: mobile/build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 30
