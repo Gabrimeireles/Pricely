@@ -15,29 +15,25 @@ import { usePricely } from '@/app/pricely-context';
 import { notificationPreferencesKey, useNotificationPreferencesQuery } from '@/app/queries';
 import { useLocationCtx } from './shopper-shell';
 
-const QUIET_WINDOWS = [
-  { value: '1320-420', label: '22:00 até 07:00' },
-  { value: '1260-480', label: '21:00 até 08:00' },
-  { value: '0-420', label: '00:00 até 07:00' },
-];
-const DEFAULT_QUIET_WINDOW = QUIET_WINDOWS[0].value;
-const TIMEZONES = [
-  { value: 'America/Sao_Paulo', label: 'São Paulo' },
-  { value: 'America/Manaus', label: 'Manaus' },
-  { value: 'America/Recife', label: 'Recife' },
-  { value: 'UTC', label: 'UTC' },
-];
+const QUIET_WINDOWS = ['1320-420', '1260-480', '0-420'];
+const DEFAULT_QUIET_WINDOW = QUIET_WINDOWS[0];
+const TIMEZONES: Record<string, string> = {
+  'America/Sao_Paulo': 'São Paulo',
+  'America/Recife': 'Recife',
+  'America/Manaus': 'Manaus',
+  'America/Rio_Branco': 'Rio Branco',
+  UTC: 'UTC',
+};
 
-function browserTimezone() {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return TIMEZONES.some((t) => t.value === tz) ? tz : 'America/Sao_Paulo';
-}
-
-function quietWindowValue(start?: number | null, end?: number | null) {
-  if (start == null || end == null) return DEFAULT_QUIET_WINDOW;
-  const value = `${start}-${end}`;
-  return QUIET_WINDOWS.some((w) => w.value === value) ? value : DEFAULT_QUIET_WINDOW;
-}
+const hhmm = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const windowLabel = (value: string) => {
+  const [start, end] = value.split('-').map(Number);
+  return `${hhmm(start)} até ${hhmm(end)}`;
+};
+// Valor salvo fora da lista (outro cliente, API) vira opção: salvar a página não pode trocá-lo.
+const withOption = (options: string[], value: string) =>
+  options.includes(value) ? options : [...options, value];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -82,7 +78,9 @@ export function SettingsPage() {
   const [mobilePush, setMobilePush] = useState(false);
   const [quiet, setQuiet] = useState(false);
   const [quietWindow, setQuietWindow] = useState(DEFAULT_QUIET_WINDOW);
-  const [timezone, setTimezone] = useState(browserTimezone);
+  const [timezone, setTimezone] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
+  );
   // O backend grava e-mail/push desligados sem e-mail confirmado ou celular cadastrado.
   const [refused, setRefused] = useState({ email: false, push: false });
   const queryClient = useQueryClient();
@@ -97,15 +95,14 @@ export function SettingsPage() {
     setEmail(prefsQuery.data.emailEnabled);
     setMobilePush(prefsQuery.data.pushEnabled);
     setQuiet(prefsQuery.data.quietHoursEnabled);
-    setQuietWindow(
-      quietWindowValue(prefsQuery.data.quietHoursStartMinute, prefsQuery.data.quietHoursEndMinute),
-    );
-    const savedTz = prefsQuery.data.quietHoursTimezone;
-    setTimezone(savedTz && TIMEZONES.some((t) => t.value === savedTz) ? savedTz : browserTimezone());
+    const { quietHoursStartMinute: start, quietHoursEndMinute: end } = prefsQuery.data;
+    if (start != null && end != null) setQuietWindow(`${start}-${end}`);
+    if (prefsQuery.data.quietHoursTimezone) setTimezone(prefsQuery.data.quietHoursTimezone);
   }
 
   async function savePrefs() {
     if (!accessToken) return;
+    const [quietStart, quietEnd] = quietWindow.split('-').map(Number);
     try {
       const saved = await updateNotificationPreferences(accessToken, {
         inAppEnabled: push,
@@ -114,8 +111,8 @@ export function SettingsPage() {
         emailEnabled: email,
         pushEnabled: mobilePush,
         quietHoursEnabled: quiet,
-        quietHoursStartMinute: Number(quietWindow.split('-')[0]),
-        quietHoursEndMinute: Number(quietWindow.split('-')[1]),
+        quietHoursStartMinute: quietStart,
+        quietHoursEndMinute: quietEnd,
         quietHoursTimezone: timezone,
       });
       queryClient.setQueryData(notificationPreferencesKey(accessToken), saved);
@@ -255,9 +252,9 @@ export function SettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {QUIET_WINDOWS.map((w) => (
-                  <SelectItem key={w.value} value={w.value}>
-                    {w.label}
+                {withOption(QUIET_WINDOWS, quietWindow).map((w) => (
+                  <SelectItem key={w} value={w}>
+                    {windowLabel(w)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -267,9 +264,9 @@ export function SettingsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {TIMEZONES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
+                {withOption(Object.keys(TIMEZONES), timezone).map((tz) => (
+                  <SelectItem key={tz} value={tz}>
+                    {TIMEZONES[tz] ?? tz}
                   </SelectItem>
                 ))}
               </SelectContent>

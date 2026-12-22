@@ -140,6 +140,67 @@ describe('SettingsPage notification channels', () => {
     );
   });
 
+  it('sends mobile push separately from in-app and explains a refused push', async () => {
+    updateNotificationPreferences.mockImplementation(async (_token, input) => ({
+      ...prefs,
+      ...input,
+      pushEnabled: false,
+    }));
+    fetchNotificationPreferences.mockResolvedValue({ ...prefs, inAppEnabled: false });
+    renderPage();
+    await waitFor(() =>
+      expect(fetchNotificationPreferences).toHaveBeenCalled(),
+    );
+
+    fireEvent.click(
+      await screen.findByRole('switch', { name: 'Push no celular' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() =>
+      expect(updateNotificationPreferences).toHaveBeenCalledWith(
+        'tok',
+        expect.objectContaining({
+          inAppEnabled: false,
+          pushEnabled: true,
+          emailEnabled: false,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'Entre no app Pricely no celular para cadastrar o aparelho.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keeps a saved window and timezone that are not in the list when saving', async () => {
+    fetchNotificationPreferences.mockResolvedValue({
+      ...prefs,
+      quietHoursEnabled: false,
+      quietHoursStartMinute: 1380,
+      quietHoursEndMinute: 360,
+      quietHoursTimezone: 'America/Cuiaba',
+    });
+    renderPage();
+    expect(
+      await screen.findByText('23:00 até 06:00', { selector: 'span' }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() =>
+      expect(updateNotificationPreferences).toHaveBeenCalledWith(
+        'tok',
+        expect.objectContaining({
+          quietHoursStartMinute: 1380,
+          quietHoursEndMinute: 360,
+          quietHoursTimezone: 'America/Cuiaba',
+        }),
+      ),
+    );
+  });
+
   it('loads saved channels and quiet hours into the controls', async () => {
     fetchNotificationPreferences.mockResolvedValue({
       ...prefs,
