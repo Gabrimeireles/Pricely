@@ -145,7 +145,7 @@ class AuthController extends ChangeNotifier {
         return 'Sua sessão expirou. Entre de novo para excluir a conta.';
       }
       // 403 traz o motivo (senha errada, conta de administrador); o resto é falha de rede ou servidor.
-      return error.statusCode == 403
+      return error.statusCode == 403 || error.statusCode == 429
           ? _serverMessage(error.message) ?? 'Senha incorreta.'
           : 'Não deu para excluir agora. Tente de novo em instantes.';
     } catch (_) {

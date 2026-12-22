@@ -44,11 +44,10 @@ export class AuthService {
   async login(input: LoginDto) {
     // E-mail desconhecido também conta: senão o limite revelaria quais e-mails têm conta.
     const attemptKey = `login:${input.email.trim().toLowerCase()}`;
-    this.attempts.assertAllowed(attemptKey);
+    this.attempts.consume(attemptKey);
     const user = await this.usersService.findByEmail(input.email);
 
     if (!user) {
-      this.attempts.recordFailure(attemptKey);
       this.logger.warn(`Rejected login for unknown email ${input.email}`);
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -56,7 +55,6 @@ export class AuthService {
     const passwordMatches = await compare(input.password, user.passwordHash);
 
     if (!passwordMatches) {
-      this.attempts.recordFailure(attemptKey);
       this.logger.warn(`Rejected login for user ${user.id}: invalid password`);
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -133,10 +131,9 @@ export class AuthService {
     }
 
     const attemptKey = `delete:${user.id}`;
-    this.attempts.assertAllowed(attemptKey);
+    this.attempts.consume(attemptKey);
     // 403, não 401: o cliente trata 401 como sessão expirada e desconectaria a pessoa.
     if (!(await compare(password, user.passwordHash))) {
-      this.attempts.recordFailure(attemptKey);
       throw new ForbiddenException('Senha incorreta.');
     }
 

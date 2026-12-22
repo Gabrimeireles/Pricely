@@ -74,6 +74,23 @@ describe('exclusão de conta', () => {
     expect(pricely.signOut).not.toHaveBeenCalled();
   });
 
+  it('muitas tentativas mostra a espera do servidor', async () => {
+    deleteAccount.mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Muitas tentativas com senha errada. Tente de novo em 15 min.',
+        ),
+        {
+          status: 429,
+        },
+      ),
+    );
+    renderSection();
+
+    expect((await screen.findByRole('alert')).textContent).toContain('15 min');
+    expect(pricely.signOut).not.toHaveBeenCalled();
+  });
+
   it('sessão expirada desconecta e pede para entrar de novo', async () => {
     deleteAccount.mockRejectedValue(
       Object.assign(new Error('Unauthorized'), { status: 401 }),

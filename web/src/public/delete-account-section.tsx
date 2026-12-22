@@ -31,7 +31,8 @@ export function DeleteAccountSection() {
         return;
       }
       setError(
-        status === 403
+        // 403: senha errada ou admin; 429: muitas tentativas, com o tempo de espera.
+        status === 403 || status === 429
           ? (failure as Error).message
           : 'Não deu para excluir agora. Tente de novo em instantes.',
       );

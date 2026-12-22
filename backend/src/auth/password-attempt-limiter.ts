@@ -1,11 +1,12 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 
-type Window = { failures: number; resetAt: number };
+type Window = { attempts: number; resetAt: number };
 
 export const PASSWORD_ATTEMPT_LIMIT = 10;
 export const PASSWORD_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+export const PASSWORD_ATTEMPT_MAX_KEYS = 10_000;
 
-// Conta falhas de senha por conta (e-mail no login, usuário na exclusão), não por IP: atrás do
+// Conta tentativas de senha por conta (e-mail no login, usuário na exclusão), não por IP: atrás do
 // Cloudflare Tunnel o IP do socket é o mesmo para todos, e um limite por IP travaria todo mundo.
 // shortcut: em memória, vale por instância e zera ao reiniciar; mover para o Redis se o backend
 // passar a rodar em mais de uma instância.
@@ -16,9 +17,11 @@ export class PasswordAttemptLimiter {
   // Campo, não parâmetro do construtor: a injeção do Nest tentaria resolver o tipo Function.
   now: () => number = Date.now;
 
-  assertAllowed(key: string): void {
+  // Confere e conta no mesmo passo síncrono, antes do bcrypt: tentativas simultâneas não passam
+  // todas pela checagem antes de a primeira falha ser contada. O acerto chama reset().
+  consume(key: string): void {
     const window = this.current(key);
-    if (window && window.failures >= PASSWORD_ATTEMPT_LIMIT) {
+    if (window && window.attempts >= PASSWORD_ATTEMPT_LIMIT) {
       const retryAfterSeconds = Math.ceil((window.resetAt - this.now()) / 1000);
       throw new HttpException(
         {
@@ -29,17 +32,13 @@ export class PasswordAttemptLimiter {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-  }
-
-  recordFailure(key: string): void {
-    const window = this.current(key);
     if (window) {
-      window.failures += 1;
+      window.attempts += 1;
       return;
     }
-    this.sweep();
+    this.makeRoom();
     this.windows.set(key, {
-      failures: 1,
+      attempts: 1,
       resetAt: this.now() + PASSWORD_ATTEMPT_WINDOW_MS,
     });
   }
@@ -57,11 +56,14 @@ export class PasswordAttemptLimiter {
     return window;
   }
 
-  // Sem isso, e-mails aleatórios fariam o mapa crescer sem limite.
-  private sweep(): void {
+  // Teto de memória contra uma enxurrada de e-mails aleatórios. O Map guarda a ordem de
+  // inserção, e com janela fixa a primeira chave é também a que vence primeiro.
+  private makeRoom(): void {
     const now = this.now();
     for (const [key, window] of this.windows) {
-      if (window.resetAt <= now) this.windows.delete(key);
+      if (this.windows.size < PASSWORD_ATTEMPT_MAX_KEYS && window.resetAt > now)
+        return;
+      this.windows.delete(key);
     }
   }
 }
