@@ -233,6 +233,14 @@ export const appRoutes: RouteObject[] = [
     },
   },
   {
+    path: '/confirmar-email',
+    errorElement: <RouteErrorPage />,
+    lazy: async () => {
+      const { ConfirmEmailPage } = await import('@/public/confirm-email-page');
+      return { Component: ConfirmEmailPage };
+    },
+  },
+  {
     path: '/criar-conta',
     errorElement: <RouteErrorPage />,
     lazy: async () => {

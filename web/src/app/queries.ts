@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { fetchNotificationPreferences, fetchNotifications, fetchRegionOffers, previewLocationCoverage } from '@/app/api';
+import { fetchEmailDestination, fetchNotificationPreferences, fetchNotifications, fetchRegionOffers, previewLocationCoverage } from '@/app/api';
 import type { CoveragePreviewResponse, RegionOffersApiResponse } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import type { Offer } from '@/app/shopper-data';
@@ -160,5 +160,20 @@ export function useNotificationPreferencesQuery(enabled: boolean) {
     },
     enabled: enabled && Boolean(accessToken),
     meta: { warnLabel: 'preferências de notificação: falha ao carregar' },
+  });
+}
+
+export const emailDestinationKey = (accessToken: string | null) => ['email-destination', accessToken] as const;
+
+export function useEmailDestinationQuery() {
+  const { accessToken } = usePricely();
+  return useQuery({
+    queryKey: emailDestinationKey(accessToken),
+    queryFn: () => {
+      if (!accessToken) throw new Error('destino de e-mail sem sessão');
+      return fetchEmailDestination(accessToken);
+    },
+    enabled: Boolean(accessToken),
+    meta: { warnLabel: 'e-mail de notificações: falha ao carregar' },
   });
 }
