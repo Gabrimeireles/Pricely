@@ -6,6 +6,53 @@ import { PrismaRegionalOfferRanking } from '../../../src/pricing/application/reg
 describe('PublicPricingService', () => {
   it('projects regional offers and product detail from active data only', async () => {
     const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const listedOffers = [
+      {
+        id: 'offer-1',
+        catalogProductId: 'product-1',
+        productVariantId: 'variant-1',
+        establishmentId: 'est-1',
+        displayName: 'Cafe 500g',
+        packageLabel: '500 g',
+        priceAmount: 15.9,
+        basePriceAmount: 18.9,
+        promotionalPriceAmount: 15.9,
+        sourceType: 'admin',
+        sourceReference: 'Painel admin',
+        observedAt: new Date('2026-04-27T10:00:00Z'),
+        confidenceLevel: 'high',
+        catalogProduct: {
+          name: 'Cafe torrado',
+          category: 'mercearia',
+          imageUrl: null,
+        },
+        productVariant: {
+          displayName: 'Cafe 500g',
+          imageUrl: 'https://example.com/cafe.png',
+        },
+        establishment: {
+          unitName: 'Mercado Centro',
+          neighborhood: 'Centro',
+        },
+      },
+    ];
+    const alternativeOffers = [
+      {
+        id: 'offer-1',
+        packageLabel: '500 g',
+        priceAmount: 15.9,
+        basePriceAmount: 18.9,
+        promotionalPriceAmount: 15.9,
+        sourceType: 'admin',
+        sourceReference: 'Painel admin',
+        observedAt: new Date('2026-04-27T10:00:00Z'),
+        confidenceLevel: 'high',
+        establishment: {
+          unitName: 'Mercado Centro',
+          neighborhood: 'Centro',
+        },
+      },
+    ];
     const prisma = {
       region: {
         findUnique: jest.fn().mockResolvedValueOnce({
@@ -44,86 +91,13 @@ describe('PublicPricingService', () => {
         ]),
       },
       productOffer: {
-        findMany: jest
-          .fn()
-          .mockResolvedValueOnce([
-            {
-              id: 'offer-1',
-              catalogProductId: 'product-1',
-              productVariantId: 'variant-1',
-              establishmentId: 'est-1',
-              displayName: 'Cafe 500g',
-              packageLabel: '500 g',
-              priceAmount: 15.9,
-              basePriceAmount: 18.9,
-              promotionalPriceAmount: 15.9,
-              sourceType: 'admin',
-              sourceReference: 'Painel admin',
-              observedAt: new Date('2026-04-27T10:00:00Z'),
-              confidenceLevel: 'high',
-              catalogProduct: {
-                name: 'Cafe torrado',
-                category: 'mercearia',
-                imageUrl: null,
-              },
-              productVariant: {
-                displayName: 'Cafe 500g',
-                imageUrl: 'https://example.com/cafe.png',
-              },
-              establishment: {
-                unitName: 'Mercado Centro',
-                neighborhood: 'Centro',
-              },
-            },
-          ])
-          // a mesma lista atende o ranking e a página
-          .mockResolvedValueOnce([
-            {
-              id: 'offer-1',
-              catalogProductId: 'product-1',
-              productVariantId: 'variant-1',
-              establishmentId: 'est-1',
-              displayName: 'Cafe 500g',
-              packageLabel: '500 g',
-              priceAmount: 15.9,
-              basePriceAmount: 18.9,
-              promotionalPriceAmount: 15.9,
-              sourceType: 'admin',
-              sourceReference: 'Painel admin',
-              observedAt: new Date('2026-04-27T10:00:00Z'),
-              confidenceLevel: 'high',
-              catalogProduct: {
-                name: 'Cafe torrado',
-                category: 'mercearia',
-                imageUrl: null,
-              },
-              productVariant: {
-                displayName: 'Cafe 500g',
-                imageUrl: 'https://example.com/cafe.png',
-              },
-              establishment: {
-                unitName: 'Mercado Centro',
-                neighborhood: 'Centro',
-              },
-            },
-          ])
-          .mockResolvedValueOnce([
-            {
-              id: 'offer-1',
-              packageLabel: '500 g',
-              priceAmount: 15.9,
-              basePriceAmount: 18.9,
-              promotionalPriceAmount: 15.9,
-              sourceType: 'admin',
-              sourceReference: 'Painel admin',
-              observedAt: new Date('2026-04-27T10:00:00Z'),
-              confidenceLevel: 'high',
-              establishment: {
-                unitName: 'Mercado Centro',
-                neighborhood: 'Centro',
-              },
-            },
-          ]),
+        // Alternativas do detalhe filtram por variante; o resto é a listagem (ranking e página).
+        findMany: jest.fn(
+          ({ where }: { where: { productVariantId?: string } }) =>
+            Promise.resolve(
+              where.productVariantId ? alternativeOffers : listedOffers,
+            ),
+        ),
         findUnique: jest.fn().mockResolvedValue({
           id: 'offer-1',
           isActive: true,
@@ -394,11 +368,26 @@ describe('PublicPricingService', () => {
       makeOffer('acucar', 'Acucar 1kg', 4.19, 'mercearia'),
       makeOffer('arroz', 'Arroz 5kg', 20.9, 'mercearia'),
     ];
-    const findMany = jest
-      .fn()
-      .mockResolvedValueOnce([{ id: 'offer-cafe' }])
-      .mockResolvedValueOnce(offers)
-      .mockResolvedValueOnce([offers[0]]);
+    // select só de id é a busca de candidatos; id.in é a página; o resto é o ranking.
+    const findMany = jest.fn(
+      ({
+        where,
+        select,
+      }: {
+        where: { id?: { in?: string[] } };
+        select?: Record<string, boolean>;
+      }) => {
+        if (select && Object.keys(select).length === 1) {
+          return Promise.resolve([{ id: 'offer-cafe' }]);
+        }
+        const pageIds = where.id?.in;
+        return Promise.resolve(
+          pageIds
+            ? offers.filter((offer) => pageIds.includes(offer.id))
+            : offers,
+        );
+      },
+    );
     const prisma = {
       region: {
         findUnique: jest.fn().mockResolvedValue({
@@ -412,15 +401,13 @@ describe('PublicPricingService', () => {
       // Busca por id devolve as relações das ofertas; sem id é a busca por texto.
       establishment: {
         count: jest.fn().mockResolvedValue(1),
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'store-1',
-              unitName: 'Mercado Centro',
-              neighborhood: 'Centro',
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'store-1',
+            unitName: 'Mercado Centro',
+            neighborhood: 'Centro',
+          },
+        ]),
       },
       catalogProduct: {
         findMany: jest.fn(({ where }: { where: { id?: unknown } }) =>
@@ -558,11 +545,12 @@ describe('PublicPricingService', () => {
         findMany: jest.fn().mockResolvedValue([]),
       },
       productOffer: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([])
-          .mockResolvedValueOnce(broadCandidates)
-          .mockImplementationOnce(finalFindMany),
+        // select só de id é a busca de candidatos; o resto vai para finalFindMany.
+        findMany: jest.fn((args: { select?: Record<string, boolean> }) =>
+          args.select && Object.keys(args.select).length === 1
+            ? Promise.resolve(broadCandidates)
+            : finalFindMany(args),
+        ),
       },
     };
     const service = new PublicPricingService(
