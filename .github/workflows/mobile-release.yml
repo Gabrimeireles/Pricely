@@ -1,0 +1,125 @@
+name: Mobile release (Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: "Ensaio: assina com uma chave descartável criada no job (o AAB não serve para a loja)"
+        type: boolean
+        default: false
+  # Nos PRs que mexem no release, roda sempre como ensaio (sem segredos): prova que assina e gera o AAB.
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/mobile-release.yml
+      - mobile/android/**
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install mobile dependencies
+        run: flutter pub get
+
+      # Guarda a regra do build.gradle.kts: sem chave, o release falha antes de compilar.
+      - name: Release without upload key is refused
+        if: github.event_name == 'pull_request'
+        run: |
+          set -uo pipefail
+          if flutter build appbundle --release > "$RUNNER_TEMP/no-key.log" 2>&1; then
+            echo "::error::O build de release passou sem chave de assinatura."
+            exit 1
+          fi
+          grep -q "Build de release sem chave de assinatura" "$RUNNER_TEMP/no-key.log" || {
+            tail -40 "$RUNNER_TEMP/no-key.log"
+            echo "::error::O build falhou, mas não pela falta da chave."
+            exit 1
+          }
+          echo "Recusado como esperado."
+
+      - name: Prepare upload key
+        env:
+          REHEARSAL: ${{ github.event_name == 'pull_request' || inputs.rehearsal }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/upload-keystore.jks"
+          if [ "$REHEARSAL" = "true" ]; then
+            password="$(openssl rand -hex 24)"
+            echo "::add-mask::$password"
+            keytool -genkeypair -v -keystore "$keystore" -alias rehearsal -keyalg RSA -keysize 2048 \
+              -validity 1 -storepass "$password" -keypass "$password" -dname "CN=Pricely rehearsal" >/dev/null
+            KEYSTORE_PASSWORD="$password"; KEY_ALIAS=rehearsal; KEY_PASSWORD="$password"
+          else
+            for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+              if [ -z "${!name}" ]; then
+                echo "::error::Segredo ANDROID_${name} ausente. Veja docs/release/mobile-android.md."
+                exit 1
+              fi
+            done
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          fi
+          {
+            echo "ANDROID_KEYSTORE_PATH=$keystore"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      # O número de build cresce a cada execução deste workflow (a Play Store recusa número repetido).
+      - name: Build release app bundle
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          # A mesma API pública do web.
+          PRICELY_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PRICELY_API_BASE_URL" ]; then
+            echo "::error::Variável VITE_API_BASE_URL do repositório vazia: o app apontaria para o emulador."
+            exit 1
+          fi
+          flutter build appbundle --release \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=PRICELY_API_BASE_URL="$PRICELY_API_BASE_URL" \
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define=FIREBASE_ANDROID_APP_ID="$FIREBASE_ANDROID_APP_ID"
+
+      - name: Verify bundle signature
+        run: |
+          set -euo pipefail
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          # jarsigner sai 0 até com o pacote sem assinatura: a prova é a linha "jar verified.".
+          jarsigner -verify "$bundle" | grep -x "jar verified."
+          keytool -printcert -jarfile "$bundle" | grep -E "Owner|SHA256:" | head -2
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: pricely-android-${{ github.run_number }}${{ (github.event_name == 'pull_request' || inputs.rehearsal) && '-ensaio' || '' }}
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
