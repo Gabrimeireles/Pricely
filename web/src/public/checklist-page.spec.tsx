@@ -11,6 +11,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
+import type { ShoppingList } from '@/app/types';
+import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
 import { ChecklistPage } from './public-pages';
 
@@ -18,43 +21,46 @@ const updateListItemPurchaseStatus = vi.fn();
 const completeListCheckout = vi.fn();
 const loadLatestOptimization = vi.fn();
 const reportListItemPriceMismatch = vi.fn();
-const checklistMockState = vi.hoisted(() => ({
-  listOverride: null as Record<string, unknown> | null,
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
+const baseList: ShoppingList = {
+  id: 'list-1',
+  name: 'Compra do mes',
+  cityId: 'sao-paulo-sp',
+  lastMode: 'global_multi',
+  updatedAt: '2026-04-28T12:00:00.000Z',
+  expectedSavings: 0,
+  items: [
+    {
+      id: 'item-1',
+      name: 'Arroz tipo 1 1kg',
+      quantity: 1,
+      unitLabel: 'un',
+      purchaseStatus: 'pending',
+      status: 'resolved',
+      imageUrl: 'https://example.com/arroz.png',
+      brandPreferenceMode: 'exact',
+      preferredBrandNames: [],
+    },
+  ],
+};
+
+function arrangePricely(listOverride: Partial<ShoppingList> = {}) {
+  resetPricely({
     isAuthenticated: true,
     isBootstrapping: false,
-    lists: [
-      {
-        id: 'list-1',
-        name: 'Compra do mes',
-        cityId: 'sao-paulo-sp',
-        lastMode: 'global_multi',
-        updatedAt: '2026-04-28T12:00:00.000Z',
-        expectedSavings: 0,
-        items: [
-          {
-            id: 'item-1',
-            name: 'Arroz tipo 1 1kg',
-            quantity: 1,
-            unitLabel: 'un',
-            purchaseStatus: 'pending',
-            status: 'resolved',
-            imageUrl: 'https://example.com/arroz.png',
-            brandPreferenceMode: 'exact',
-            preferredBrandNames: [],
-          },
-        ],
-        ...checklistMockState.listOverride,
-      },
-    ],
+    lists: [{ ...baseList, ...listOverride }],
     updateListItemPurchaseStatus,
     completeListCheckout,
     loadLatestOptimization,
     optimizationResults: {
       'list-1': {
+        id: 'optimization-1',
+        shoppingListId: 'list-1',
+        mode: 'global_multi',
+        status: 'completed',
+        coverageStatus: 'complete',
+        createdAt: '2026-04-28T12:00:00.000Z',
         selections: [
           {
             shoppingListItemId: 'item-1',
@@ -67,24 +73,26 @@ vi.mock('@/app/pricely-context', () => ({
       },
     },
     reportListItemPriceMismatch,
-  }),
-}));
+  });
+}
 
 function renderChecklistPage() {
   return render(
-    <MonetaryPrivacyProvider>
-      <MemoryRouter initialEntries={['/listas/list-1/checklist']}>
-        <Routes>
-          <Route path="/listas/:listId/checklist" element={<ChecklistPage />} />
-        </Routes>
-      </MemoryRouter>
-    </MonetaryPrivacyProvider>,
+    <TestQueryProvider>
+      <MonetaryPrivacyProvider>
+        <MemoryRouter initialEntries={['/listas/list-1/checklist']}>
+          <Routes>
+            <Route path="/listas/:listId/checklist" element={<ChecklistPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MonetaryPrivacyProvider>
+    </TestQueryProvider>,
   );
 }
 
 describe('ChecklistPage', () => {
   beforeEach(() => {
-    checklistMockState.listOverride = null;
+    arrangePricely();
     updateListItemPurchaseStatus.mockReset();
     updateListItemPurchaseStatus.mockResolvedValue({});
     completeListCheckout.mockReset();
@@ -152,7 +160,7 @@ describe('ChecklistPage', () => {
   });
 
   it('shows receipt handoff states after the list is completed', () => {
-    checklistMockState.listOverride = {
+    arrangePricely({
       completedAt: '2026-05-14T12:00:00.000Z',
       paidTotal: 98.7,
       items: [
@@ -168,7 +176,7 @@ describe('ChecklistPage', () => {
           preferredBrandNames: [],
         },
       ],
-    };
+    });
 
     renderChecklistPage();
 

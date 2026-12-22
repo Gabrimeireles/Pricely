@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2Icon, SearchIcon, ShieldCheckIcon } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2Icon, MapPinIcon, SearchIcon, ShieldCheckIcon, XIcon } from 'lucide-react';
 
 import { StatusBadge } from '@/components/design-system';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { fetchRegionOffers } from '@/app/api';
-import { usePricely } from '@/app/pricely-context';
+import { useRegionOffers } from '@/app/queries';
 import type { Offer } from '@/app/shopper-data';
 
 import { OfferCard } from '@/components/shopper/offer-card';
@@ -27,10 +26,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 function categoryLabel(raw: string) {
   return CATEGORY_LABELS[raw.toLowerCase()] ?? raw.charAt(0).toUpperCase() + raw.slice(1);
-}
-
-function priceStr(n: number) {
-  return `R$ ${n.toFixed(2).replace('.', ',')}`;
 }
 
 function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) {
@@ -78,55 +73,15 @@ function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) 
 
 export function OffersPage() {
   const { city, radius } = useLocationCtx();
-  const { cityId, cities } = usePricely();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
   const [cat, setCat] = useState('Todas');
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<Offer | null>(null);
-  const [loading, setLoading] = useState(true);
-  const abortRef = useRef<AbortController | null>(null);
+  const [locationFilter, setLocationFilter] = useState(false);
+  const offersQuery = { pageSize: 100, radius, useLocation: locationFilter, errorToast: 'Não foi possível carregar as ofertas.' };
+  // Categorias vêm da consulta sem filtro (mesma chave da carga inicial, sai do cache): a filtrada só traz a escolhida.
+  const { categories } = useRegionOffers(offersQuery);
+  const { offers, isLoading: loading, hasCoords } = useRegionOffers({ ...offersQuery, category: cat !== 'Todas' ? cat : undefined });
 
-  useEffect(() => {
-    const regionSlug = cityId ?? cities[0]?.id;
-    if (!regionSlug) return;
-
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setLoading(true);
-    fetchRegionOffers(regionSlug, {
-      pageSize: 100,
-      category: cat !== 'Todas' ? cat : undefined,
-    })
-      .then((r) => {
-        if (controller.signal.aborted) return;
-        const mapped = r.offers.map((o): Offer => ({
-          id: o.id,
-          title: o.displayName,
-          pack: o.packageLabel,
-          image: o.imageUrl ?? '',
-          store: o.storeName,
-          distance: o.neighborhood,
-          price: priceStr(o.priceAmount),
-          save: o.savingsVsComparison != null ? priceStr(o.savingsVsComparison) : '',
-          trust: o.confidenceLevel,
-          score: o.confidenceLevel === 'high' ? 95 : o.confidenceLevel === 'medium' ? 75 : 50,
-          category: o.category,
-        }));
-        setOffers(mapped);
-        if (r.filters?.categories && r.filters.categories.length > 0) {
-          setCategories(r.filters.categories);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [cityId, cities, cat]);
 
   const filtered = offers.filter((o) => {
     return !search || o.title.toLowerCase().includes(search.toLowerCase()) || o.store.toLowerCase().includes(search.toLowerCase());
@@ -138,7 +93,7 @@ export function OffersPage() {
     <div>
       <PageHead
         title="Ofertas"
-        subtitle={`Comparadas por nota fiscal em ${city.name} · raio de ${radius} km`}
+        subtitle={`Comparadas por nota fiscal em ${city.name} · raio de ${radius} km${locationFilter && hasCoords ? ` · filtradas por localização` : ''}`}
         actions={
           <div className="relative">
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -152,25 +107,44 @@ export function OffersPage() {
         }
       />
 
-      {allCats.length > 1 && (
-        <div className="mb-5 flex flex-wrap gap-2">
-          {allCats.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCat(c)}
-              className={cn(
-                'h-[34px] rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors',
-                cat === c
-                  ? 'border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] text-primary'
-                  : 'border-border bg-card text-muted-foreground hover:border-[var(--ds-neutral-border)]',
-              )}
-            >
-              {c === 'Todas' ? 'Todas' : categoryLabel(c)}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {hasCoords && (
+          <button
+            type="button"
+            onClick={() => setLocationFilter((v) => !v)}
+            className={cn(
+              'flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors',
+              locationFilter
+                ? 'border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] text-primary'
+                : 'border-border bg-card text-muted-foreground hover:border-[var(--ds-neutral-border)]',
+            )}
+          >
+            <MapPinIcon className="size-3.5" />
+            Lojas no raio de {radius} km
+            {locationFilter && (
+              <XIcon
+                className="size-3.5"
+                onClick={(e) => { e.stopPropagation(); setLocationFilter(false); }}
+              />
+            )}
+          </button>
+        )}
+        {allCats.length > 1 && allCats.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCat(c)}
+            className={cn(
+              'h-[34px] rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors',
+              cat === c
+                ? 'border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] text-primary'
+                : 'border-border bg-card text-muted-foreground hover:border-[var(--ds-neutral-border)]',
+            )}
+          >
+            {c === 'Todas' ? 'Todas' : categoryLabel(c)}
+          </button>
+        ))}
+      </div>
 
       <Card className="mb-5 flex items-center gap-3 rounded-2xl p-4 px-5">
         <ShieldCheckIcon className="size-[18px] text-[var(--ds-savings)]" />

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { MapPinIcon, ShieldCheckIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -8,8 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { PageHead } from '@/components/shopper/section';
-import { fetchNotificationPreferences, updateNotificationPreferences } from '@/app/api';
+import { updateNotificationPreferences } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
+import { notificationPreferencesKey, useNotificationPreferencesQuery } from '@/app/queries';
 import { useLocationCtx } from './shopper-shell';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -51,28 +53,26 @@ export function SettingsPage() {
   const [push, setPush] = useState(false);
   const [price, setPrice] = useState(false);
   const [receipts, setReceipts] = useState(false);
-  const [prefsLoaded, setPrefsLoaded] = useState(false);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    fetchNotificationPreferences(accessToken)
-      .then((p) => {
-        setPush(p.inAppEnabled);
-        setPrice(p.priceDropsEnabled);
-        setReceipts(p.receiptOutcomesEnabled);
-        setPrefsLoaded(true);
-      })
-      .catch(() => setPrefsLoaded(true));
-  }, [accessToken]);
+  const queryClient = useQueryClient();
+  const prefsQuery = useNotificationPreferencesQuery(true);
+  const prefsLoaded = prefsQuery.isFetched;
+  const [syncedPrefs, setSyncedPrefs] = useState(prefsQuery.data);
+  if (prefsQuery.data && prefsQuery.data !== syncedPrefs) {
+    setSyncedPrefs(prefsQuery.data);
+    setPush(prefsQuery.data.inAppEnabled);
+    setPrice(prefsQuery.data.priceDropsEnabled);
+    setReceipts(prefsQuery.data.receiptOutcomesEnabled);
+  }
 
   async function savePrefs() {
     if (!accessToken) return;
     try {
-      await updateNotificationPreferences(accessToken, {
+      const saved = await updateNotificationPreferences(accessToken, {
         inAppEnabled: push,
         priceDropsEnabled: price,
         receiptOutcomesEnabled: receipts,
       });
+      queryClient.setQueryData(notificationPreferencesKey(accessToken), saved);
       toast.success('Configurações salvas');
     } catch {
       toast.error('Erro ao salvar configurações');
@@ -133,19 +133,31 @@ export function SettingsPage() {
 
         <Section title="Notificações">
           <Row label="Notificações in-app" desc="Status de otimização e notas">
-            <Switch checked={push} onCheckedChange={setPush} disabled={!prefsLoaded} />
+            <Switch
+              checked={push}
+              onCheckedChange={setPush}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
           </Row>
           <Row label="Alertas de preço" desc="Quando um item da lista baixar de preço" top>
-            <Switch checked={price} onCheckedChange={setPrice} disabled={!prefsLoaded} />
+            <Switch
+              checked={price}
+              onCheckedChange={setPrice}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
           </Row>
           <Row label="Resultado de notas fiscais" desc="Quando uma nota for processada" top>
-            <Switch checked={receipts} onCheckedChange={setReceipts} disabled={!prefsLoaded} />
+            <Switch
+              checked={receipts}
+              onCheckedChange={setReceipts}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
           </Row>
         </Section>
       </div>
 
       <div className="mt-4 flex justify-end">
-        <Button onClick={savePrefs} className="bg-[#134e48] hover:bg-[#0f3f3a]">
+        <Button onClick={savePrefs}>
           Salvar alterações
         </Button>
       </div>

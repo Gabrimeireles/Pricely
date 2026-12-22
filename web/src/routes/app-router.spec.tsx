@@ -1,30 +1,36 @@
 // @vitest-environment jsdom
 
 import { cleanup, render, screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PricelyContextValue } from '@/app/pricely-context';
 import { ThemeProvider } from '@/app/theme-context';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
 
-import { dashboardRoute } from './dashboard';
-import { publicRoute } from './public';
+import { appRoutes } from './app-routes';
 
-let pricelyState = {
-  accessToken: null as string | null,
-  currentUser: null as null | {
-    id: string;
-    email: string;
-    displayName: string;
-    role: 'customer' | 'admin';
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
+
+const adminSession: Partial<PricelyContextValue> = {
+  accessToken: 'token',
+  currentUser: {
+    id: 'admin-1',
+    email: 'admin@pricely.local',
+    displayName: 'Admin',
+    role: 'admin',
   },
-  isAuthenticated: false,
+  isAuthenticated: true,
 };
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    ...pricelyState,
+function arrangePricely(overrides: Partial<PricelyContextValue> = {}) {
+  resetPricely({
+    accessToken: null,
+    currentUser: null,
+    isAuthenticated: false,
     cities: [],
     lists: [],
     profile: {
@@ -39,10 +45,9 @@ vi.mock('@/app/pricely-context', () => ({
       billingEnabled: false,
       checkoutEnabled: false,
     },
-    signIn: vi.fn(),
-    signUp: vi.fn(),
-  }),
-}));
+    ...overrides,
+  });
+}
 
 vi.mock('@/app/api', async () => {
   const actual = await vi.importActual('@/app/api');
@@ -120,28 +125,37 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
-function renderRoute(initialEntry: string) {
-  const router = createMemoryRouter([publicRoute, dashboardRoute], {
+// jsdom troca o AbortSignal e o Request do Node recusa o dele quando o React Router
+// carrega rota lazy; resolvemos os lazy() da árvore real antes de montar o router.
+async function resolveLazy(routes: RouteObject[]): Promise<RouteObject[]> {
+  return Promise.all(
+    routes.map(async ({ lazy, children, ...route }) => {
+      const loaded = typeof lazy === 'function' ? await lazy() : {};
+      return { ...route, ...loaded, children: children && (await resolveLazy(children)) } as RouteObject;
+    }),
+  );
+}
+
+async function renderRoute(initialEntry: string) {
+  const router = createMemoryRouter(await resolveLazy(appRoutes), {
     initialEntries: [initialEntry],
   });
 
   return render(
-    <TooltipProvider>
-      <ThemeProvider>
-        <MonetaryPrivacyProvider>
-          <RouterProvider router={router} />
-        </MonetaryPrivacyProvider>
-      </ThemeProvider>
-    </TooltipProvider>,
+    <TestQueryProvider>
+      <TooltipProvider>
+        <ThemeProvider>
+          <MonetaryPrivacyProvider>
+            <RouterProvider router={router} />
+          </MonetaryPrivacyProvider>
+        </ThemeProvider>
+      </TooltipProvider>
+    </TestQueryProvider>,
   );
 }
 
 beforeEach(() => {
-  pricelyState = {
-    accessToken: null,
-    currentUser: null,
-    isAuthenticated: false,
-  };
+  arrangePricely();
 });
 
 afterEach(() => {
@@ -149,18 +163,18 @@ afterEach(() => {
 });
 
 describe('application routes', () => {
-  it('renders the public sign-in page inside the shared public shell', () => {
-    renderRoute('/entrar');
+  it('renders the sign-in page', async () => {
+    await renderRoute('/entrar');
 
-    expect(screen.getAllByText('Sua conta para comprar melhor').length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Sua conta para comprar melhor')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeTruthy();
     expect(screen.getAllByLabelText('Pricely').length).toBeGreaterThan(0);
   });
 
-  it('blocks the admin overview route for a non-admin session', () => {
-    renderRoute('/dashboard');
+  it('blocks the admin overview route for a non-admin session', async () => {
+    await renderRoute('/dashboard');
 
-    expect(screen.getByText('Acesso restrito')).toBeTruthy();
+    expect(await screen.findByText('Acesso restrito')).toBeTruthy();
     expect(
       screen.getByText(
         'O dashboard administrativo so pode ser acessado por contas admin no web.',
@@ -169,55 +183,28 @@ describe('application routes', () => {
   });
 
   it('renders the admin receipts route registered in the dashboard navigation', async () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+    arrangePricely(adminSession);
 
-    renderRoute('/dashboard/notas');
+    await renderRoute('/dashboard/notas');
 
     expect(await screen.findByText('Notas fiscais processadas')).toBeTruthy();
   });
 
   it('renders the receipt audit deep link by receipt id', async () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+    arrangePricely(adminSession);
 
-    renderRoute('/dashboard/nota/receipt-1');
+    await renderRoute('/dashboard/nota/receipt-1');
 
     expect(await screen.findByText('Auditoria da nota fiscal')).toBeTruthy();
     expect(screen.getByText('Liberar processamento')).toBeTruthy();
   });
 
-  it('renders a custom route error instead of the React Router default page', () => {
-    pricelyState = {
-      accessToken: 'token',
-      currentUser: {
-        id: 'admin-1',
-        email: 'admin@pricely.local',
-        displayName: 'Admin',
-        role: 'admin',
-      },
-      isAuthenticated: true,
-    };
+  it('renders a custom route error instead of the React Router default page', async () => {
+    arrangePricely(adminSession);
 
-    renderRoute('/dashboard/rota-inexistente');
+    await renderRoute('/dashboard/rota-inexistente');
 
-    expect(screen.getByText('Pagina nao encontrada')).toBeTruthy();
+    expect(await screen.findByText('Pagina nao encontrada')).toBeTruthy();
     expect(screen.queryByText('Unexpected Application Error!')).toBeNull();
   });
 });

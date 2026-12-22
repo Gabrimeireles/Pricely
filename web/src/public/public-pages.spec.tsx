@@ -8,20 +8,25 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  MemoryRouter,
+} from 'react-router-dom';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
+import type { ProfileSnapshot } from '@/app/types';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { resetPricely } from '@/test/pricely-mock';
 
-import {
-  CitiesPage,
-  LandingPage,
-  ListsPage,
-  OfferDetailPage,
-  OffersPage,
-  ReceiptSubmissionPage,
-} from './public-pages';
+import { CitiesPage, ListsPage, ReceiptSubmissionPage } from './public-pages';
 
 const fetchRegionOffers = vi.fn();
 const fetchOfferDetail = vi.fn();
@@ -30,17 +35,20 @@ const requestCityInclusion = vi.fn();
 const submitReceipt = vi.fn();
 
 const setCityId = vi.fn();
-const pricelyMockState = vi.hoisted(() => ({
-  isAuthenticated: true,
-  profileOverride: null as Record<string, unknown> | null,
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
+function arrangePricely({
+  isAuthenticated = true,
+  profileOverride = {},
+}: {
+  isAuthenticated?: boolean;
+  profileOverride?: Partial<ProfileSnapshot>;
+} = {}) {
+  resetPricely({
     accessToken: 'token',
     cityId: 'campinas-sp',
     setCityId,
-    currentUser: pricelyMockState.isAuthenticated
+    currentUser: isAuthenticated
       ? {
           id: 'user-1',
           email: 'cliente@pricely.local',
@@ -48,20 +56,22 @@ vi.mock('@/app/pricely-context', () => ({
           role: 'customer',
         }
       : null,
-    isAuthenticated: pricelyMockState.isAuthenticated,
+    isAuthenticated,
     isBootstrapping: false,
     profile: {
       listsCreated: 1,
       totalEstimatedSavings: 18.5,
+      receiptsShared: 0,
+      invalidPromotionReports: 0,
       entitlementPlan: 'free',
       entitlementStatus: 'active',
       availableOptimizationTokens: 1,
       monthlyFreeOptimizationTokens: 2,
       billingEnabled: false,
       checkoutEnabled: false,
-      ...pricelyMockState.profileOverride,
+      ...profileOverride,
     },
-    lists: pricelyMockState.isAuthenticated
+    lists: isAuthenticated
       ? [
           {
             id: 'list-1',
@@ -90,6 +100,7 @@ vi.mock('@/app/pricely-context', () => ({
     cities: [
       {
         id: 'campinas-sp',
+        regionId: 'campinas-sp',
         name: 'Campinas',
         stateCode: 'SP',
         activeStoreCount: 0,
@@ -101,6 +112,7 @@ vi.mock('@/app/pricely-context', () => ({
       },
       {
         id: 'sao-paulo-sp',
+        regionId: 'sao-paulo-sp',
         name: 'Sao Paulo',
         stateCode: 'SP',
         activeStoreCount: 2,
@@ -109,13 +121,11 @@ vi.mock('@/app/pricely-context', () => ({
         status: 'supported',
         stores: [
           {
-            id: 'store-1',
             name: 'Unidade Vila Mariana',
             neighborhood: 'Vila Mariana',
             offerCount: 10,
           },
           {
-            id: 'store-2',
             name: 'Unidade Pinheiros',
             neighborhood: 'Pinheiros',
             offerCount: 8,
@@ -124,8 +134,8 @@ vi.mock('@/app/pricely-context', () => ({
         neighborhoods: [],
       },
     ],
-  }),
-}));
+  });
+}
 
 vi.mock('@/app/api', async () => {
   const actual = await vi.importActual('@/app/api');
@@ -159,8 +169,7 @@ describe('public pages', () => {
     requestCityInclusion.mockReset();
     submitReceipt.mockReset();
     setCityId.mockReset();
-    pricelyMockState.isAuthenticated = true;
-    pricelyMockState.profileOverride = null;
+    arrangePricely();
   });
 
   afterEach(() => {
@@ -176,35 +185,6 @@ describe('public pages', () => {
         </MonetaryPrivacyProvider>
       </TooltipProvider>,
     );
-
-  it('uses action placeholders on logged-out home receipt and savings cards', async () => {
-    pricelyMockState.isAuthenticated = false;
-    fetchRegionOffers.mockResolvedValue({
-      region: {
-        id: 'campinas-sp',
-        slug: 'campinas-sp',
-        name: 'Campinas',
-        stateCode: 'SP',
-      },
-      activeEstablishmentCount: 0,
-      offerCoverageStatus: 'collecting_data',
-      offers: [],
-    });
-
-    renderPublicPage(<LandingPage />);
-
-    expect(screen.getByText('Envie sua primeira nota fiscal')).toBeTruthy();
-    expect(screen.getByText('Entre para ver sua economia')).toBeTruthy();
-    expect(screen.getAllByText('Aguardando lista').length).toBeGreaterThan(0);
-    expect(screen.queryByText('R$ 7,69')).toBeNull();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Saiba como funciona' })[0],
-    );
-    expect(
-      await screen.findAllByText(/Valores monetários podem ser ocultados/i),
-    ).not.toHaveLength(0);
-    await waitFor(() => expect(fetchPublicImpact).toHaveBeenCalledTimes(1));
-  });
 
   it('renders zero-store and collecting-data messaging for supported cities', async () => {
     renderPublicPage(<CitiesPage />);
@@ -276,12 +256,14 @@ describe('public pages', () => {
   });
 
   it('renders premium entitlement copy without free-plan messaging', () => {
-    pricelyMockState.profileOverride = {
-      entitlementPlan: 'premium',
-      availableOptimizationTokens: 999,
-      billingEnabled: false,
-      checkoutEnabled: false,
-    };
+    arrangePricely({
+      profileOverride: {
+        entitlementPlan: 'premium',
+        availableOptimizationTokens: 999,
+        billingEnabled: false,
+        checkoutEnabled: false,
+      },
+    });
 
     renderPublicPage(<ListsPage />);
 
@@ -373,348 +355,5 @@ describe('public pages', () => {
     expect(screen.getByText(/Reward validado/)).toBeTruthy();
     expect(screen.getAllByText(/100 pontos/).length).toBeGreaterThan(0);
     expect(screen.getByText(/1 crédito de otimização/)).toBeTruthy();
-  });
-
-  it('renders regional offers with empty-state friendly city context', async () => {
-    fetchRegionOffers.mockResolvedValue({
-      region: {
-        id: 'campinas-sp',
-        slug: 'campinas-sp',
-        name: 'Campinas',
-        stateCode: 'SP',
-      },
-      activeEstablishmentCount: 0,
-      offerCoverageStatus: 'collecting_data',
-      offers: [],
-    });
-
-    renderPublicPage(<OffersPage />);
-
-    expect(await screen.findByText('Ofertas por cidade')).toBeTruthy();
-    expect(screen.getByText('Cidade em ativação')).toBeTruthy();
-    expect(
-      screen.getByText(/precisa de notas fiscais e validações/),
-    ).toBeTruthy();
-    expect(screen.getByText('Enviar nota fiscal')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Campinas. Ofertas públicas mostram loja, frescor, confiança e detalhe completo do item.',
-      ),
-    ).toBeTruthy();
-  });
-
-  it('groups regional offers by product variant and exposes store alternatives', async () => {
-    fetchRegionOffers.mockResolvedValue({
-      region: {
-        id: 'sao-paulo-sp',
-        slug: 'sao-paulo-sp',
-        name: 'Sao Paulo',
-        stateCode: 'SP',
-      },
-      activeEstablishmentCount: 2,
-      offerCoverageStatus: 'live',
-      offers: [],
-      pagination: {
-        page: 1,
-        pageSize: 24,
-        totalItems: 2,
-        totalPages: 1,
-        hasPreviousPage: false,
-        hasNextPage: false,
-      },
-      filters: {
-        stores: ['Unidade Pinheiros', 'Unidade Vila Mariana'],
-        categories: ['Mercearia'],
-      },
-      groupedOffers: [
-        {
-          id: 'variant-1',
-          catalogProductId: 'product-1',
-          productVariantId: 'variant-1',
-          productName: 'Arroz tipo 1 5kg',
-          category: 'Mercearia',
-          variantName: 'Arroz Camil tipo 1 5kg',
-          imageUrl: 'https://example.com/arroz.png',
-          packageLabel: '5 kg',
-          bestOffer: {
-            id: 'offer-1',
-            catalogProductId: 'product-1',
-            productVariantId: 'variant-1',
-            productName: 'Arroz tipo 1 5kg',
-            category: 'Mercearia',
-            variantName: 'Arroz Camil tipo 1 5kg',
-            imageUrl: 'https://example.com/arroz.png',
-            displayName: 'Arroz Camil tipo 1 5kg',
-            packageLabel: '5 kg',
-            priceAmount: 21.9,
-            basePriceAmount: 21.9,
-            observedAt: '2026-05-10T00:00:00.000Z',
-            sourceLabel: 'Seed',
-            storeName: 'Unidade Vila Mariana',
-            neighborhood: 'Vila Mariana',
-            confidenceLevel: 'high',
-          },
-          alternativeOffers: [
-            {
-              id: 'offer-2',
-              catalogProductId: 'product-1',
-              productVariantId: 'variant-1',
-              productName: 'Arroz tipo 1 5kg',
-              category: 'Mercearia',
-              variantName: 'Arroz Camil tipo 1 5kg',
-              imageUrl: 'https://example.com/arroz.png',
-              displayName: 'Arroz Camil tipo 1 5kg',
-              packageLabel: '5 kg',
-              priceAmount: 22.9,
-              basePriceAmount: 24.9,
-              promotionalPriceAmount: 22.9,
-              observedAt: '2026-05-10T00:00:00.000Z',
-              sourceLabel: 'Seed',
-              storeName: 'Unidade Pinheiros',
-              neighborhood: 'Pinheiros',
-              confidenceLevel: 'medium',
-            },
-          ],
-          offers: [],
-          establishmentCount: 2,
-          cheapestPriceAmount: 21.9,
-          secondCheapestPriceAmount: 22.9,
-          savingsVsSecondCheapest: 1,
-          averagePriceAmount: 22.4,
-          highestPriceAmount: 22.9,
-        },
-        {
-          id: 'variant-2',
-          catalogProductId: 'product-2',
-          productVariantId: 'variant-2',
-          productName: 'Acucar refinado 1kg',
-          category: 'Mercearia',
-          variantName: 'Acucar Uniao 1kg',
-          imageUrl: 'https://example.com/acucar.png',
-          packageLabel: '1 kg',
-          bestOffer: {
-            id: 'offer-3',
-            catalogProductId: 'product-2',
-            productVariantId: 'variant-2',
-            productName: 'Acucar refinado 1kg',
-            category: 'Mercearia',
-            variantName: 'Acucar Uniao 1kg',
-            imageUrl: 'https://example.com/acucar.png',
-            displayName: 'Acucar Uniao 1kg',
-            packageLabel: '1 kg',
-            priceAmount: 4.19,
-            basePriceAmount: 4.79,
-            observedAt: '2026-05-10T00:00:00.000Z',
-            sourceLabel: 'Seed',
-            storeName: 'Unidade Vila Mariana',
-            neighborhood: 'Vila Mariana',
-            confidenceLevel: 'high',
-          },
-          alternativeOffers: [],
-          offers: [],
-          establishmentCount: 1,
-          cheapestPriceAmount: 4.19,
-          averagePriceAmount: 4.19,
-          highestPriceAmount: 4.19,
-        },
-      ],
-    });
-
-    renderPublicPage(<OffersPage />);
-
-    expect(await screen.findByText('Arroz Camil tipo 1 5kg')).toBeTruthy();
-    expect(screen.getByText('Acucar Uniao 1kg')).toBeTruthy();
-    expect(screen.getByText('Arroz tipo 1 5kg')).toBeTruthy();
-    expect(
-      screen.getByText(/2 produtos nesta página de 2 produtos encontrados/),
-    ).toBeTruthy();
-    expect(screen.getByText('2 mercados')).toBeTruthy();
-    expect(
-      screen.getAllByText(/Menor preço em Unidade Vila Mariana/).length,
-    ).toBeGreaterThan(0);
-    expect(screen.getAllByText('R$ 1,00').length).toBeGreaterThan(0);
-    expect(screen.getByText(/abaixo/)).toBeTruthy();
-    expect(screen.getByText('R$ 22,40')).toBeTruthy();
-    expect(screen.getByText('Outros mercados')).toBeTruthy();
-
-    fireEvent.change(
-      screen.getByPlaceholderText('Nome, produto, mercado, bairro...'),
-      {
-        target: { value: 'acucar' },
-      },
-    );
-
-    await waitFor(() =>
-      expect(fetchRegionOffers).toHaveBeenLastCalledWith(
-        'campinas-sp',
-        expect.objectContaining({
-          q: 'acucar',
-          page: 1,
-          pageSize: 24,
-        }),
-      ),
-    );
-
-    fireEvent.change(
-      screen.getByPlaceholderText('Nome, produto, mercado, bairro...'),
-      {
-        target: { value: '' },
-      },
-    );
-    await waitFor(() =>
-      expect(fetchRegionOffers).toHaveBeenLastCalledWith(
-        'campinas-sp',
-        expect.objectContaining({ q: '' }),
-      ),
-    );
-  });
-
-  it('deduplicates regional offers by variant when the API only returns flat offers', async () => {
-    fetchRegionOffers.mockResolvedValue({
-      region: {
-        id: 'sao-paulo-sp',
-        slug: 'sao-paulo-sp',
-        name: 'Sao Paulo',
-        stateCode: 'SP',
-      },
-      activeEstablishmentCount: 2,
-      offerCoverageStatus: 'live',
-      offers: [
-        {
-          id: 'offer-1',
-          catalogProductId: 'product-1',
-          productVariantId: 'variant-1',
-          productName: 'Feijao carioca 1kg',
-          variantName: 'Feijao Carioca Camil 1kg',
-          imageUrl: 'https://example.com/feijao-camil.png',
-          displayName: 'Feijao Carioca Camil 1kg',
-          packageLabel: '1 kg',
-          priceAmount: 7.99,
-          basePriceAmount: 8.79,
-          promotionalPriceAmount: 7.99,
-          regionalAveragePriceAmount: 8.24,
-          comparisonPriceAmount: 8.49,
-          savingsVsComparison: 0.5,
-          observedAt: '2026-05-10T00:00:00.000Z',
-          sourceLabel: 'Nota fiscal',
-          storeName: 'Unidade Santo Amaro',
-          neighborhood: 'Santo Amaro',
-          confidenceLevel: 'high',
-        },
-        {
-          id: 'offer-2',
-          catalogProductId: 'product-1',
-          productVariantId: 'variant-1',
-          productName: 'Feijao carioca 1kg',
-          variantName: 'Feijao Carioca Camil 1kg',
-          imageUrl: 'https://example.com/feijao-camil.png',
-          displayName: 'Feijao Carioca Camil 1kg',
-          packageLabel: '1 kg',
-          priceAmount: 8.49,
-          basePriceAmount: 8.79,
-          promotionalPriceAmount: 8.49,
-          regionalAveragePriceAmount: 8.24,
-          comparisonPriceAmount: 7.99,
-          savingsVsComparison: 0,
-          observedAt: '2026-05-09T00:00:00.000Z',
-          sourceLabel: 'Nota fiscal',
-          storeName: 'Unidade Pinheiros',
-          neighborhood: 'Pinheiros',
-          confidenceLevel: 'medium',
-        },
-      ],
-    });
-
-    renderPublicPage(<OffersPage />);
-
-    expect(
-      await screen.findByText('Feijao Carioca Camil 1kg'),
-    ).toBeTruthy();
-    expect(screen.getAllByText('Feijao Carioca Camil 1kg')).toHaveLength(1);
-    expect(screen.getByText('2 mercados')).toBeTruthy();
-    expect(
-      screen.getByText(/Menor preço em Unidade Santo Amaro/),
-    ).toBeTruthy();
-    expect(screen.getByText('Outros mercados')).toBeTruthy();
-    expect(screen.getAllByText(/Unidade Pinheiros/).length).toBeGreaterThan(0);
-  });
-
-  it('renders detailed public offer content', async () => {
-    fetchOfferDetail.mockResolvedValue({
-      id: 'offer-1',
-      region: {
-        id: 'region-1',
-        slug: 'sao-paulo-sp',
-        name: 'Sao Paulo',
-        stateCode: 'SP',
-      },
-      product: {
-        id: 'product-1',
-        name: 'Cafe torrado',
-        category: 'mercearia',
-        imageUrl: 'https://example.com/cafe.png',
-      },
-      variant: {
-        id: 'variant-1',
-        displayName: 'Cafe Pilao 500g',
-        brandName: 'Pilao',
-        packageLabel: '500 g',
-      },
-      activeOffer: {
-        id: 'offer-1',
-        displayName: 'Cafe Pilao 500g',
-        packageLabel: '500 g',
-        priceAmount: 15.9,
-        basePriceAmount: 18.9,
-        promotionalPriceAmount: 15.9,
-        regionalAveragePriceAmount: 16.15,
-        comparisonPriceAmount: 16.4,
-        savingsVsComparison: 0.5,
-        observedAt: '2026-04-27T10:00:00.000Z',
-        sourceLabel: 'Painel admin',
-        storeName: 'Mercado Centro',
-        neighborhood: 'Centro',
-        confidenceLevel: 'high',
-      },
-      alternativeOffers: [
-        {
-          id: 'offer-2',
-          storeName: 'Mercado Sul',
-          neighborhood: 'Cambuí',
-          packageLabel: '500 g',
-          priceAmount: 16.4,
-          basePriceAmount: 16.4,
-          observedAt: '2026-04-27T09:00:00.000Z',
-          sourceLabel: 'Painel admin',
-          confidenceLevel: 'medium',
-        },
-      ],
-    });
-
-    render(
-      <TooltipProvider>
-        <MonetaryPrivacyProvider>
-          <MemoryRouter initialEntries={['/ofertas/offer-1']}>
-            <Routes>
-              <Route path="/ofertas/:offerId" element={<OfferDetailPage />} />
-            </Routes>
-          </MemoryRouter>
-        </MonetaryPrivacyProvider>
-      </TooltipProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByText('Cafe torrado')).toBeTruthy());
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.getAttribute('data-slot') == 'card-description' &&
-          element?.textContent?.includes('Mercado Centro') == true &&
-          element?.textContent?.includes('Centro') == true,
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText('Preços do produto na cidade')).toBeTruthy();
-    expect(screen.getByText('R$ 18,90')).toBeTruthy();
-    expect(document.body.textContent).toMatch(/Economize\s+R\$\s*0,50/);
-    expect(screen.getByText('Mercado Sul')).toBeTruthy();
   });
 });

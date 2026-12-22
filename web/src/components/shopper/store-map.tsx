@@ -1,7 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { MapPinIcon } from 'lucide-react';
 
 import 'leaflet/dist/leaflet.css';
+import type * as Leaflet from 'leaflet';
+
+import { useMountEffect } from '@/hooks/use-mount-effect';
 
 export type StoreMapEstablishment = {
   id: string;
@@ -22,39 +25,69 @@ type Props = {
 
 declare global {
   interface Window {
-    L: typeof import('leaflet');
+    L: typeof Leaflet;
   }
 }
 
+export function storePopup(store: StoreMapEstablishment, distLabel: string) {
+  const root = document.createElement('div');
+  root.style.cssText = 'font-family:sans-serif;min-width:140px';
+  const line = (text: string, css: string) => {
+    const el = document.createElement('div');
+    el.style.cssText = css;
+    el.textContent = text;
+    root.append(el);
+  };
+  line(store.brandName, 'font-weight:700;font-size:13px');
+  line(store.unitName, 'color:#666;font-size:12px');
+  line(`📍 ${distLabel}`, 'color:#888;font-size:11px;margin-top:2px');
+  return root;
+}
+
 export function StoreMap({ height = 360, center, radiusKm, establishments }: Props) {
+  if (establishments.length === 0 && !center) {
+    return (
+      <div
+        style={{ height }}
+        className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-muted-foreground"
+      >
+        <MapPinIcon className="size-8 opacity-40" />
+        <p className="text-[13.5px]">Adicione sua localização para ver as lojas no mapa</p>
+      </div>
+    );
+  }
+
+  // Leaflet é imperativo: qualquer mudança de entrada recria o mapa, então a key remonta o canvas.
+  const mapKey = [
+    center?.lat,
+    center?.lng,
+    radiusKm,
+    ...establishments.map((e) => `${e.id}:${e.latitude},${e.longitude}`),
+  ].join('|');
+  return <LeafletCanvas key={mapKey} height={height} center={center} radiusKm={radiusKm} establishments={establishments} />;
+}
+
+function LeafletCanvas({ height = 360, center, radiusKm, establishments }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<import('leaflet').Map | null>(null);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
-
+  useMountEffect(() => {
     let cancelled = false;
+    let mounted: Leaflet.Map | null = null;
 
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
-
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
 
       const storesWithCoords = establishments.filter(
         (s): s is StoreMapEstablishment & { latitude: number; longitude: number } =>
           typeof s.latitude === 'number' && typeof s.longitude === 'number',
       );
 
-      // Zoom calibrated to show the full radius circle on screen
-      const zoomForRadius = (km: number) => {
-        if (km <= 3) return 14;
-        if (km <= 5) return 13;
-        if (km <= 10) return 12;
-        if (km <= 20) return 11;
-        return 10;
+      // Compute zoom so the radius circle occupies ~50% of the container height,
+      // leaving context around it. At latitude 23° (Brazil):
+      //   visible_km ≈ containerHeight * 40075 * cos(23°) / (256 * 2^Z)
+      const zoomForRadius = (km: number, containerHeight: number) => {
+        const visibleFactor = (containerHeight * 40075 * 0.917 * 0.5) / 256;
+        return Math.min(18, Math.max(5, Math.floor(Math.log2(visibleFactor / (2 * km)))));
       };
 
       // Center on user location; fall back to store centroid if no GPS
@@ -69,7 +102,9 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         ? [center.lat, center.lng]
         : storeCentroid ?? [-15.77972, -47.92972]; // Brasília as geographic center of Brazil
 
-      const initialZoom = center ? zoomForRadius(radiusKm) : storeCentroid ? 12 : 5;
+      // Use logical OR so clientHeight=0 (before first paint) falls back to the prop
+      const containerHeight = containerRef.current?.clientHeight || height;
+      const initialZoom = center ? zoomForRadius(radiusKm, containerHeight) : storeCentroid ? 12 : 5;
 
       const map = L.map(containerRef.current, {
         center: initialCenter,
@@ -77,7 +112,10 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         zoomControl: true,
         attributionControl: true,
       });
-      mapRef.current = map;
+
+      // Handle dialog/animation cases where container size isn't final at mount
+      mounted = map;
+      setTimeout(() => { if (!cancelled) map.invalidateSize(); }, 80);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -129,13 +167,7 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         const distLabel = store.distanceKm != null ? `${store.distanceKm.toFixed(1)} km` : store.neighborhood;
         L.marker([store.latitude, store.longitude], { icon: storeIcon })
           .addTo(map)
-          .bindPopup(`
-            <div style="font-family:sans-serif;min-width:140px">
-              <div style="font-weight:700;font-size:13px">${store.brandName}</div>
-              <div style="color:#666;font-size:12px">${store.unitName}</div>
-              <div style="color:#888;font-size:11px;margin-top:2px">📍 ${distLabel}</div>
-            </div>
-          `);
+          .bindPopup(storePopup(store, distLabel));
       });
 
       // When no user location: fit bounds to visible stores
@@ -147,22 +179,9 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
 
     return () => {
       cancelled = true;
-      mapRef.current?.remove();
-      mapRef.current = null;
+      mounted?.remove();
     };
-  }, [center?.lat, center?.lng, radiusKm, establishments]);
-
-  if (establishments.length === 0 && !center) {
-    return (
-      <div
-        style={{ height }}
-        className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-muted-foreground"
-      >
-        <MapPinIcon className="size-8 opacity-40" />
-        <p className="text-[13.5px]">Adicione sua localização para ver as lojas no mapa</p>
-      </div>
-    );
-  }
+  });
 
   return (
     <div

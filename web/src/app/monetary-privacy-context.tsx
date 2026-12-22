@@ -1,7 +1,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type PropsWithChildren,
@@ -27,22 +26,17 @@ export function MonetaryPrivacyProvider({ children }: PropsWithChildren) {
     return window.localStorage.getItem(STORAGE_KEY) !== 'hidden';
   });
 
-  useEffect(() => {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      isMoneyVisible ? 'visible' : 'hidden',
-    );
-  }, [isMoneyVisible]);
-
-  const value = useMemo<MonetaryPrivacyContextValue>(
-    () => ({
+  const value = useMemo<MonetaryPrivacyContextValue>(() => {
+    const setMoneyVisible = (visible: boolean) => {
+      setIsMoneyVisible(visible);
+      window.localStorage.setItem(STORAGE_KEY, visible ? 'visible' : 'hidden');
+    };
+    return {
       isMoneyVisible,
-      setMoneyVisible: setIsMoneyVisible,
-      toggleMoneyVisibility: () =>
-        setIsMoneyVisible((currentValue) => !currentValue),
-    }),
-    [isMoneyVisible],
-  );
+      setMoneyVisible,
+      toggleMoneyVisibility: () => setMoneyVisible(!isMoneyVisible),
+    };
+  }, [isMoneyVisible]);
 
   return (
     <MonetaryPrivacyContext.Provider value={value}>

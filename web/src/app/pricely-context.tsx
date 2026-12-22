@@ -1,11 +1,13 @@
 import {
   createContext,
   useContext,
-  useEffect,
-  useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
+import { useQuery } from '@tanstack/react-query';
+
+import { useMountEffect } from '@/hooks/use-mount-effect';
 
 import {
   completeShoppingListCheckout,
@@ -34,8 +36,8 @@ import {
   type CoveragePreviewResponse,
   type UserLocationPreferenceResponse,
 } from './api';
-import { profileSnapshot, supportedCities } from './mock-data';
-import type { OptimizationModeId, ShoppingList } from './types';
+import { supportedCities } from './mock-data';
+import type { OptimizationModeId, ProfileSnapshot, ShoppingList } from './types';
 
 async function nominatimReverseLabel(lat: number, lng: number): Promise<{ cityLabel: string | null; postalCode: string | null }> {
   try {
@@ -65,15 +67,16 @@ type SessionUser = {
   role: 'customer' | 'admin';
 };
 
-interface PricelyContextValue {
+export interface PricelyContextValue {
   accessToken: string | null;
   cityId: string | null;
   setCityId: (cityId: string) => Promise<void>;
   cities: typeof supportedCities;
+  locationPreferencesLoaded: boolean;
   lists: ShoppingList[];
   selectedListId: string;
   setSelectedListId: (listId: string) => void;
-  profile: typeof profileSnapshot;
+  profile: ProfileSnapshot;
   preferredMode: OptimizationModeId;
   setPreferredMode: (mode: OptimizationModeId) => void;
   locationPreferences: UserLocationPreferenceResponse[];
@@ -161,6 +164,68 @@ const STORAGE_KEY = 'pricely-web-state-v2';
 
 const PricelyContext = createContext<PricelyContextValue | null>(null);
 
+type StoredPreferences = Partial<{
+  cityId: string | null;
+  selectedListId: string;
+  preferredMode: OptimizationModeId;
+}>;
+
+function readStoredPreferences(): StoredPreferences {
+  const rawState = window.localStorage.getItem(STORAGE_KEY);
+  if (!rawState) return {};
+  try {
+    return JSON.parse(rawState) as StoredPreferences;
+  } catch {
+    window.localStorage.removeItem(STORAGE_KEY);
+    return {};
+  }
+}
+
+function storePreferences(patch: StoredPreferences) {
+  window.localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ ...readStoredPreferences(), ...patch }),
+  );
+}
+
+function mapRegions(
+  regions: Awaited<ReturnType<typeof fetchPublicRegions>>,
+): typeof supportedCities {
+  return regions.map((region) => ({
+    id: region.slug,
+    regionId: region.id,
+    name: region.name,
+    stateCode: region.stateCode,
+    activeStoreCount: region.activeEstablishmentCount,
+    coverageStatus: region.offerCoverageStatus,
+    regionLabel:
+      region.offerCoverageStatus === 'live'
+        ? `${region.activeEstablishmentCount} estabelecimentos ativos`
+        : `${region.activeEstablishmentCount} estabelecimentos · coletando dados`,
+    status:
+      region.implantationStatus === 'active'
+        ? 'supported'
+        : region.implantationStatus === 'activating'
+          ? 'pilot'
+          : 'soon',
+    stores:
+      region.establishments?.map((establishment) => ({
+        id: establishment.id,
+        name: establishment.unitName,
+        brandName: establishment.brandName,
+        neighborhood: establishment.neighborhood,
+        offerCount: establishment.offerCount,
+      })) ?? [],
+    neighborhoods: Array.from(
+      new Set(
+        region.establishments
+          ?.map((establishment) => establishment.neighborhood)
+          .filter(Boolean) ?? [],
+      ),
+    ),
+  }));
+}
+
 function emptyProfile() {
   return {
     totalEstimatedSavings: 0,
@@ -177,13 +242,21 @@ function emptyProfile() {
 }
 
 export function PricelyProvider({ children }: PropsWithChildren) {
-  const [cityId, setCityIdState] = useState<string | null>(null);
-  const [cities, setCities] = useState(supportedCities);
+  const [storedPreferences] = useState(readStoredPreferences);
+  const [cityId, setCityIdValue] = useState<string | null>(storedPreferences.cityId ?? null);
+  const regionsQuery = useQuery({
+    queryKey: ['public-regions'],
+    queryFn: fetchPublicRegions,
+    select: mapRegions,
+    meta: { warnLabel: 'regiões públicas indisponíveis; usando lista local' },
+  });
+  const cities = regionsQuery.data?.length ? regionsQuery.data : supportedCities;
   const [lists, setLists] = useState<ShoppingList[]>([]);
-  const [selectedListId, setSelectedListId] = useState('');
-  const [preferredMode, setPreferredMode] =
-    useState<OptimizationModeId>('global_multi');
-  const [profile, setProfile] = useState(profileSnapshot);
+  const [selectedListId, setSelectedListIdValue] = useState(storedPreferences.selectedListId ?? '');
+  const [preferredMode, setPreferredModeValue] = useState<OptimizationModeId>(
+    storedPreferences.preferredMode ?? 'global_multi',
+  );
+  const [profile, setProfile] = useState<ProfileSnapshot>(emptyProfile);
   const [token, setToken] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -193,190 +266,69 @@ export function PricelyProvider({ children }: PropsWithChildren) {
   const [locationPreferences, setLocationPreferences] = useState<
     UserLocationPreferenceResponse[]
   >([]);
+  const [locationPreferencesLoaded, setLocationPreferencesLoaded] = useState(false);
+  const sessionGeneration = useRef(0);
 
-  useEffect(() => {
-    let disposed = false;
+  const setCityIdState = (nextCityId: string | null) => {
+    setCityIdValue(nextCityId);
+    storePreferences({ cityId: nextCityId });
+  };
+  const setSelectedListId = (nextListId: string) => {
+    setSelectedListIdValue(nextListId);
+    storePreferences({ selectedListId: nextListId });
+  };
+  const setPreferredMode = (nextMode: OptimizationModeId) => {
+    setPreferredModeValue(nextMode);
+    storePreferences({ preferredMode: nextMode });
+  };
 
-    const loadRegions = async () => {
-      try {
-        const regions = await fetchPublicRegions();
+  const clearAccount = () => {
+    setToken(null);
+    setLists([]);
+    setLocationPreferences([]);
+    setProfile(emptyProfile());
+    setCurrentUser(null);
+  };
 
-        if (disposed || regions.length === 0) {
-          return;
-        }
+  const loadAccount = async (accessToken: string) => {
+    const generation = ++sessionGeneration.current;
+    setIsBootstrapping(true);
+    try {
+      const [user, shoppingLists, locations] = await Promise.all([
+        fetchMe(accessToken),
+        fetchShoppingLists(accessToken),
+        fetchLocationPreferences(accessToken).catch(() => []),
+      ]);
+      if (generation !== sessionGeneration.current) return;
 
-        setCities(
-          regions.map((region) => ({
-            id: region.slug,
-            regionId: region.id,
-            name: region.name,
-            stateCode: region.stateCode,
-            activeStoreCount: region.activeEstablishmentCount,
-            coverageStatus: region.offerCoverageStatus,
-            regionLabel:
-              region.offerCoverageStatus === 'live'
-                ? `${region.activeEstablishmentCount} estabelecimentos ativos`
-                : `${region.activeEstablishmentCount} estabelecimentos · coletando dados`,
-            status:
-              region.implantationStatus === 'active'
-                ? 'supported'
-                : region.implantationStatus === 'activating'
-                  ? 'pilot'
-                  : 'soon',
-            stores:
-              region.establishments?.map((establishment) => ({
-                id: establishment.id,
-                name: establishment.unitName,
-                brandName: establishment.brandName,
-                neighborhood: establishment.neighborhood,
-                offerCount: establishment.offerCount,
-              })) ?? [],
-            neighborhoods: Array.from(
-              new Set(
-                region.establishments
-                  ?.map((establishment) => establishment.neighborhood)
-                  .filter(Boolean) ?? [],
-              ),
-            ),
-          })),
-        );
-      } catch {
-        if (!disposed) {
-          setCities(supportedCities);
-        }
+      const mappedLists = shoppingLists.map(mapShoppingList);
+      setProfile(mapProfile(user));
+      setLocationPreferences(locations);
+      setLocationPreferencesLoaded(true);
+      setCurrentUser({
+        id: user.id,
+        email: user.email,
+        displayName: user.displayName,
+        role: user.role,
+      });
+      setLists(mappedLists);
+      setSelectedListId(
+        readStoredPreferences().selectedListId || mappedLists[0]?.id || '',
+      );
+      // Região do local padrão mais recente vence preferredRegionSlug: a troca de cidade por GPS sobrevive ao F5.
+      const defaultLoc = locations.find((l) => l.isDefault);
+      setCityIdState(
+        defaultLoc?.regionSlug ?? user.preferredRegionSlug ?? null,
+      );
+    } catch {
+      if (generation === sessionGeneration.current) {
+        clearAccount();
+        setCityIdState(null);
       }
-    };
-
-    void loadRegions();
-
-    return () => {
-      disposed = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const rawState = window.localStorage.getItem(STORAGE_KEY);
-
-    if (rawState) {
-      try {
-        const parsed = JSON.parse(rawState) as Partial<{
-          cityId: string;
-          selectedListId: string;
-          preferredMode: OptimizationModeId;
-        }>;
-
-        if (parsed.cityId) {
-          setCityIdState(parsed.cityId);
-        }
-        if (parsed.selectedListId) {
-          setSelectedListId(parsed.selectedListId);
-        }
-        if (parsed.preferredMode) {
-          setPreferredMode(parsed.preferredMode);
-        }
-      } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
+    } finally {
+      if (generation === sessionGeneration.current) setIsBootstrapping(false);
     }
-  }, []);
-
-  useEffect(() => {
-    let disposed = false;
-
-    const restoreSession = async () => {
-      setIsBootstrapping(true);
-      try {
-        const session = await refreshSession();
-        if (disposed) {
-          return;
-        }
-        applySession(session);
-      } catch {
-        if (!disposed) {
-          setToken(null);
-          setCurrentUser(null);
-          setProfile(emptyProfile());
-        }
-      } finally {
-        if (!disposed) {
-          setIsBootstrapping(false);
-        }
-      }
-    };
-
-    void restoreSession();
-
-    return () => {
-      disposed = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ cityId, selectedListId, preferredMode }),
-    );
-  }, [cityId, preferredMode, selectedListId]);
-
-  useEffect(() => {
-    if (!token) {
-      setLists([]);
-      setLocationPreferences([]);
-      setProfile(emptyProfile());
-      setCurrentUser(null);
-      return;
-    }
-
-    let disposed = false;
-
-    const bootstrap = async () => {
-      setIsBootstrapping(true);
-
-      try {
-        const [user, shoppingLists, locations] = await Promise.all([
-          fetchMe(token),
-          fetchShoppingLists(token),
-          fetchLocationPreferences(token).catch(() => []),
-        ]);
-
-        if (disposed) {
-          return;
-        }
-
-        const mappedLists = shoppingLists.map(mapShoppingList);
-        setProfile(mapProfile(user));
-        setLocationPreferences(locations);
-        setCurrentUser({
-          id: user.id,
-          email: user.email,
-          displayName: user.displayName,
-          role: user.role,
-        });
-        setLists(mappedLists);
-        setSelectedListId((current) => current || mappedLists[0]?.id || '');
-        setCityIdState(user.preferredRegionSlug ?? null);
-      } catch {
-        if (!disposed) {
-          setToken(null);
-          setLists([]);
-          setLocationPreferences([]);
-          setProfile(emptyProfile());
-          setCurrentUser(null);
-          setCityIdState(null);
-        }
-      } finally {
-        if (!disposed) {
-          setIsBootstrapping(false);
-        }
-      }
-    };
-
-    void bootstrap();
-
-    return () => {
-      disposed = true;
-    };
-  }, [token]);
+  };
 
   const setCityId = async (nextCityId: string) => {
     setCityIdState(nextCityId);
@@ -405,14 +357,31 @@ export function PricelyProvider({ children }: PropsWithChildren) {
     setProfile(mapProfile(session.user));
     setToken(session.accessToken);
     setCityIdState(session.user.preferredRegionSlug ?? null);
+    void loadAccount(session.accessToken);
   };
 
-  const value = useMemo<PricelyContextValue>(
-    () => ({
-      accessToken: token,
+  useMountEffect(() => {
+    let disposed = false;
+    refreshSession()
+      .then((session) => {
+        if (!disposed) applySession(session);
+      })
+      .catch(() => {
+        if (disposed) return;
+        clearAccount();
+        setIsBootstrapping(false);
+      });
+    return () => {
+      disposed = true;
+    };
+  });
+
+  const value: PricelyContextValue = {
+    accessToken: token,
       cityId,
       setCityId,
       cities,
+      locationPreferencesLoaded,
       lists,
       selectedListId,
       setSelectedListId,
@@ -432,6 +401,7 @@ export function PricelyProvider({ children }: PropsWithChildren) {
         applySession(session);
       },
       signOut: () => {
+        sessionGeneration.current++;
         void signOutSession().catch(() => undefined);
         setToken(null);
         setCurrentUser(null);
@@ -439,6 +409,7 @@ export function PricelyProvider({ children }: PropsWithChildren) {
         setSelectedListId('');
         setOptimizationResults({});
         setLocationPreferences([]);
+        setLocationPreferencesLoaded(false);
         setProfile(emptyProfile());
         setCityIdState(null);
       },
@@ -702,21 +673,7 @@ export function PricelyProvider({ children }: PropsWithChildren) {
           return null;
         }
       },
-    }),
-    [
-      cities,
-      cityId,
-      currentUser,
-      isBootstrapping,
-      lists,
-      locationPreferences,
-      optimizationResults,
-      preferredMode,
-      profile,
-      selectedListId,
-      token,
-    ],
-  );
+  };
 
   return (
     <PricelyContext.Provider value={value}>{children}</PricelyContext.Provider>

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
+﻿import { useQuery } from '@tanstack/react-query';
+import { useState, type FormEvent } from 'react';
 
 import { useParams } from 'react-router-dom';
 
@@ -120,34 +121,26 @@ import {
 function useAdminData<T>(
   loader: (token: string) => Promise<T>,
   initialValue: T,
-  dependencies: unknown[] = [],
+  key: readonly (string | number)[],
 ) {
   const { accessToken } = usePricely();
-  const [data, setData] = useState<T>(initialValue);
-  const [error, setError] = useState<string | null>(null);
-
+  const query = useQuery({
+    queryKey: ['admin', ...key, accessToken],
+    queryFn: () => {
+      if (!accessToken) throw new Error('admin sem sessão');
+      return loader(accessToken);
+    },
+    enabled: Boolean(accessToken),
+    meta: { warnLabel: 'dados administrativos indisponíveis' },
+  });
+  const error = query.error
+    ? query.error.message || 'Falha ao carregar dados administrativos.'
+    : null;
   const reload = async () => {
-    if (!accessToken) {
-      return;
-    }
-
-    try {
-      setError(null);
-      setData(await loader(accessToken));
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : 'Falha ao carregar dados administrativos.',
-      );
-    }
+    await query.refetch();
   };
 
-  useEffect(() => {
-    void reload();
-  }, [accessToken, ...dependencies]);
-
-  return { data, error, reload };
+  return { data: query.data ?? initialValue, error, reload };
 }
 
 function optimizationModeLabel(mode?: string | null) {
@@ -736,15 +729,18 @@ export function AdminOverviewPage() {
   const { data, error } = useAdminData<AdminMetricsResponse | null>(
     fetchAdminMetrics,
     null,
+    ['fetchAdminMetrics'],
   );
   const { data: queueHealth } = useAdminData<AdminQueueHealthResponse | null>(
     fetchAdminQueueHealth,
     null,
+    ['fetchAdminQueueHealth'],
   );
   const { data: publicSearchMetrics, error: publicSearchMetricsError } =
     useAdminData<AdminPublicSearchMetricsResponse | null>(
       fetchAdminPublicSearchMetrics,
       null,
+      ['fetchAdminPublicSearchMetrics'],
     );
 
   if (error) {
@@ -1594,14 +1590,20 @@ export function AdminPricesPage() {
     data: offers,
     error,
     reload,
-  } = useAdminData<AdminOfferResponse[]>(fetchAdminOffers, []);
+  } = useAdminData<AdminOfferResponse[]>(
+    fetchAdminOffers,
+    [],
+    ['fetchAdminOffers'],
+  );
   const { data: products } = useAdminData<AdminProductResponse[]>(
     fetchAdminProducts,
     [],
+    ['fetchAdminProducts'],
   );
   const { data: establishments } = useAdminData<AdminEstablishmentResponse[]>(
     fetchAdminEstablishments,
     [],
+    ['fetchAdminEstablishments'],
   );
   const { accessToken } = usePricely();
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
@@ -2029,18 +2031,24 @@ export function AdminCatalogPage() {
     data: products,
     error,
     reload,
-  } = useAdminData<AdminProductResponse[]>(fetchAdminProducts, []);
+  } = useAdminData<AdminProductResponse[]>(
+    fetchAdminProducts,
+    [],
+    ['fetchAdminProducts'],
+  );
   const { data: variants, reload: reloadVariants } = useAdminData<
     AdminProductVariantResponse[]
-  >(fetchAdminProductVariants, []);
+  >(fetchAdminProductVariants, [], ['fetchAdminProductVariants']);
   const { data: offers } = useAdminData<AdminOfferResponse[]>(
     fetchAdminOffers,
     [],
+    ['fetchAdminOffers'],
   );
   const { data: missingProductRequests, reload: reloadMissingProductRequests } =
     useAdminData<MissingProductRequestResponse[]>(
       fetchAdminMissingProductRequests,
       [],
+      ['fetchAdminMissingProductRequests'],
     );
   const { accessToken } = usePricely();
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
@@ -3228,7 +3236,11 @@ export function AdminRegionsPage() {
     data: regions,
     error,
     reload,
-  } = useAdminData<AdminRegionResponse[]>(fetchAdminRegions, []);
+  } = useAdminData<AdminRegionResponse[]>(
+    fetchAdminRegions,
+    [],
+    ['fetchAdminRegions'],
+  );
   const { accessToken } = usePricely();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -3483,12 +3495,17 @@ export function AdminEstablishmentsPage() {
   const { data: regions } = useAdminData<AdminRegionResponse[]>(
     fetchAdminRegions,
     [],
+    ['fetchAdminRegions'],
   );
   const {
     data: establishments,
     error,
     reload,
-  } = useAdminData<AdminEstablishmentResponse[]>(fetchAdminEstablishments, []);
+  } = useAdminData<AdminEstablishmentResponse[]>(
+    fetchAdminEstablishments,
+    [],
+    ['fetchAdminEstablishments'],
+  );
   const { accessToken } = usePricely();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [selectedRegionId, setSelectedRegionId] = useState('all');
@@ -3679,8 +3696,6 @@ export function AdminEstablishmentsPage() {
   );
 }
 
-export const AdminOffersPage = AdminPricesPage;
-
 function adminUserLocationLabel(user: AdminUserResponse) {
   if (!user.preferredRegion) {
     return 'Cidade nao definida';
@@ -3703,7 +3718,11 @@ export function AdminUsersPage() {
     data: users,
     error,
     reload,
-  } = useAdminData<AdminUserResponse[]>(fetchAdminUsers, []);
+  } = useAdminData<AdminUserResponse[]>(
+    fetchAdminUsers,
+    [],
+    ['fetchAdminUsers'],
+  );
   const [tokenAmounts, setTokenAmounts] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
 
@@ -3985,11 +4004,12 @@ export function AdminListsPage() {
   const { data: metrics } = useAdminData<AdminMetricsResponse | null>(
     fetchAdminMetrics,
     null,
+    ['fetchAdminMetrics'],
   );
   const { lists } = usePricely();
   const { data: auditedLists, error } = useAdminData<
     AdminShoppingListAuditResponse[]
-  >(fetchAdminShoppingLists, []);
+  >(fetchAdminShoppingLists, [], ['fetchAdminShoppingLists']);
   const [selectedAudit, setSelectedAudit] =
     useState<AdminShoppingListAuditResponse | null>(null);
 
@@ -4148,6 +4168,7 @@ export function AdminReceiptsPage() {
   } = useAdminData<AdminReceiptProcessingResponse[]>(
     fetchAdminReceiptProcessing,
     [],
+    ['fetchAdminReceiptProcessing'],
   );
   const [releasingId, setReleasingId] = useState<string | null>(null);
   const [expandedReceiptId, setExpandedReceiptId] = useState<string | null>(
@@ -4991,7 +5012,10 @@ export function AdminReceiptAuditPage() {
     data: receipt,
     error,
     reload,
-  } = useAdminData<AdminReceiptProcessingResponse | null>(loader, null);
+  } = useAdminData<AdminReceiptProcessingResponse | null>(loader, null, [
+    'receipt-processing-detail',
+    receiptId,
+  ]);
   const [acting, setActing] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
@@ -5315,14 +5339,17 @@ export function AdminQueuePage() {
   const { data: metrics } = useAdminData<AdminMetricsResponse | null>(
     fetchAdminMetrics,
     null,
+    ['fetchAdminMetrics'],
   );
   const { data: jobs } = useAdminData<AdminProcessingJobResponse[]>(
     fetchAdminProcessingJobs,
     [],
+    ['fetchAdminProcessingJobs'],
   );
   const { data: queueHealth } = useAdminData<AdminQueueHealthResponse | null>(
     fetchAdminQueueHealth,
     null,
+    ['fetchAdminQueueHealth'],
   );
   const {
     data: notificationDeliveries,
@@ -5331,7 +5358,7 @@ export function AdminQueuePage() {
   } = useAdminData<AdminNotificationDeliveryResponse[]>(
     notificationDeliveryLoader,
     [],
-    [deliveryFilterKey],
+    ['notificationDeliveries', deliveryFilterKey],
   );
   const [deliveryActionError, setDeliveryActionError] = useState<string | null>(
     null,
@@ -5817,7 +5844,10 @@ export function AdminQueueDetailPage() {
     data: job,
     error,
     reload,
-  } = useAdminData<AdminProcessingJobDetailResponse | null>(loader, null);
+  } = useAdminData<AdminProcessingJobDetailResponse | null>(loader, null, [
+    'processing-job-detail',
+    jobId,
+  ]);
   const [jobActionError, setJobActionError] = useState<string | null>(null);
   const [activeJobAction, setActiveJobAction] = useState<string | null>(null);
 

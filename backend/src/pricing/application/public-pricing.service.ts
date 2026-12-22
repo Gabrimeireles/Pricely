@@ -1,16 +1,24 @@
 import {
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../persistence/prisma.service';
 import {
   PublicSearchMetricsService,
   type PublicSearchStrategy,
 } from './public-search-metrics.service';
+import {
+  attachOfferRelations,
+  REGIONAL_OFFER_RANKING,
+  regionalOfferDisplayOrder,
+  type RankedRegionalVariant,
+  type RegionalOfferRanking,
+  type RegionalOfferTextFilter,
+} from './regional-offer-ranking';
 
 type PublicOfferSort =
   | 'name'
@@ -27,15 +35,22 @@ type PublicOfferQuery = {
   sort?: string;
   page?: string;
   pageSize?: string;
+  latitude?: number;
+  longitude?: number;
+  coverageRadiusKm?: number;
 };
 
 @Injectable()
 export class PublicPricingService {
   private static readonly searchCandidateLimit = 5_000;
+  // localeCompare com locale cria um Intl.Collator por chamada: ~40x mais lento ao ordenar milhares de grupos.
+  private static readonly ptBrCollator = new Intl.Collator('pt-BR');
   private readonly logger = new Logger(PublicPricingService.name);
 
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(REGIONAL_OFFER_RANKING)
+    private readonly ranking: RegionalOfferRanking,
     @Optional()
     private readonly searchMetrics?: PublicSearchMetricsService,
   ) {}
@@ -68,67 +83,83 @@ export class PublicPricingService {
     const sort = this.parseOfferSort(query.sort);
     const searchStartedAt = normalizedQuery ? performance.now() : undefined;
     const textSearch = normalizedQuery
-      ? await this.buildTextSearchWhere(normalizedQuery, region.id)
+      ? await this.buildTextSearchFilter(normalizedQuery, region.id)
       : undefined;
 
-    const offers = await this.prisma.productOffer.findMany({
-      where: {
-        isActive: true,
-        availabilityStatus: 'available',
-        ...(confidence ? { confidenceLevel: confidence } : {}),
-        establishment: {
-          isActive: true,
-          regionId: region.id,
-          ...(normalizedStore
-            ? {
-                unitName: {
-                  equals: normalizedStore,
-                  mode: 'insensitive' as const,
-                },
-              }
-            : {}),
-        },
-        catalogProduct: {
-          isActive: true,
-          ...(normalizedCategory
-            ? {
-                category: {
-                  equals: normalizedCategory,
-                  mode: 'insensitive' as const,
-                },
-              }
-            : {}),
-        },
-        ...(textSearch?.where ?? {}),
-      },
-      include: {
-        catalogProduct: true,
-        productVariant: true,
-        establishment: true,
-      },
-      orderBy: [{ observedAt: 'desc' }, { priceAmount: 'asc' }],
+    // Proximity filter: resolve establishments within coverageRadiusKm
+    let nearbyEstablishmentIds: string[] | undefined;
+    const { latitude, longitude, coverageRadiusKm } = query;
+    if (
+      latitude !== undefined &&
+      longitude !== undefined &&
+      coverageRadiusKm !== undefined
+    ) {
+      const allEstablishments = await this.prisma.establishment.findMany({
+        where: { regionId: region.id, isActive: true },
+        select: { id: true, latitude: true, longitude: true },
+      });
+      nearbyEstablishmentIds = allEstablishments
+        .filter((e) => e.latitude !== null && e.longitude !== null)
+        .filter(
+          (e) =>
+            this.distanceInKm(
+              latitude,
+              longitude,
+              Number(e.latitude),
+              Number(e.longitude),
+            ) <= coverageRadiusKm,
+        )
+        .map((e) => e.id);
+    }
+
+    // Ordena e pagina sobre uma linha por variante; só a página carrega as ofertas completas (#518).
+    const ranking = await this.ranking.rank({
+      regionId: region.id,
+      confidence,
+      store: normalizedStore || undefined,
+      category: normalizedCategory || undefined,
+      establishmentIds: nearbyEstablishmentIds,
+      text: textSearch?.filter,
     });
+    const rankedGroups = this.sortRegionalOfferGroups(
+      ranking.variants
+        .map((variant) => this.toSortableGroup(variant))
+        .sort(PublicPricingService.compareByProductName),
+      sort,
+    );
+    const totalItems = rankedGroups.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const currentPage = Math.min(page, totalPages);
+    const pageGroups = rankedGroups.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    );
+    const offerRows = await this.prisma.productOffer.findMany({
+      where: { id: { in: pageGroups.flatMap((group) => group.offerIds) } },
+      select: {
+        id: true,
+        catalogProductId: true,
+        productVariantId: true,
+        establishmentId: true,
+        displayName: true,
+        packageLabel: true,
+        priceAmount: true,
+        basePriceAmount: true,
+        promotionalPriceAmount: true,
+        observedAt: true,
+        sourceReference: true,
+        sourceType: true,
+        confidenceLevel: true,
+      },
+      orderBy: regionalOfferDisplayOrder,
+    });
+    const offers = await attachOfferRelations(this.prisma, offerRows);
     const comparisonByVariant = this.buildComparisonByVariant(offers);
     const projectedOffers = offers.map((offer) =>
       this.projectRegionalOffer(
         offer,
         comparisonByVariant.get(offer.productVariantId),
       ),
-    );
-
-    const groupedOffers = this.sortRegionalOfferGroups(
-      this.groupRegionalOffers(projectedOffers),
-      sort,
-    );
-    const totalItems = groupedOffers.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-    const currentPage = Math.min(page, totalPages);
-    const paginatedGroups = groupedOffers.slice(
-      (currentPage - 1) * pageSize,
-      currentPage * pageSize,
-    );
-    const visibleOfferIds = new Set(
-      paginatedGroups.flatMap((group) => group.offers.map((offer) => offer.id)),
     );
     const response = {
       region: {
@@ -143,9 +174,8 @@ export class PublicPricingService {
           isActive: true,
         },
       }),
-      offerCoverageStatus: offers.length > 0 ? 'live' : 'collecting_data',
-      offers: projectedOffers.filter((offer) => visibleOfferIds.has(offer.id)),
-      groupedOffers: paginatedGroups,
+      offerCoverageStatus: ranking.offerCount > 0 ? 'live' : 'collecting_data',
+      offers: projectedOffers,
       pagination: {
         page: currentPage,
         pageSize,
@@ -155,16 +185,12 @@ export class PublicPricingService {
         hasNextPage: currentPage < totalPages,
       },
       filters: {
-        stores: [
-          ...new Set(
-            projectedOffers.map((offer) => offer.storeName).filter(Boolean),
-          ),
-        ].sort((left, right) => left.localeCompare(right)),
-        categories: [
-          ...new Set(
-            projectedOffers.map((offer) => offer.category).filter(Boolean),
-          ),
-        ].sort((left, right) => left.localeCompare(right)),
+        stores: ranking.stores
+          .filter(Boolean)
+          .sort((left, right) => left.localeCompare(right)),
+        categories: ranking.categories
+          .filter(Boolean)
+          .sort((left, right) => left.localeCompare(right)),
       },
     };
 
@@ -215,11 +241,11 @@ export class PublicPricingService {
     return response;
   }
 
-  private async buildTextSearchWhere(
+  private async buildTextSearchFilter(
     query: string,
     regionId: string,
   ): Promise<{
-    where: Prisma.ProductOfferWhereInput;
+    filter: RegionalOfferTextFilter;
     strategy: PublicSearchStrategy;
     candidateCounts: {
       offers: number;
@@ -294,56 +320,22 @@ export class PublicPricingService {
       )
     ) {
       return {
-        where: this.buildBroadTextSearchWhere(query),
+        filter: { kind: 'broad', query },
         strategy: 'broad-fallback',
         candidateCounts,
       };
     }
 
-    const candidates: Prisma.ProductOfferWhereInput[] = [];
-    if (offers.length > 0) {
-      candidates.push({ id: { in: offers.map(({ id }) => id) } });
-    }
-    if (products.length > 0) {
-      candidates.push({
-        catalogProductId: { in: products.map(({ id }) => id) },
-      });
-    }
-    if (variants.length > 0) {
-      candidates.push({
-        productVariantId: { in: variants.map(({ id }) => id) },
-      });
-    }
-    if (establishments.length > 0) {
-      candidates.push({
-        establishmentId: { in: establishments.map(({ id }) => id) },
-      });
-    }
-
     return {
-      where: candidates.length > 0 ? { OR: candidates } : { id: { in: [] } },
+      filter: {
+        kind: 'candidates',
+        offerIds: offers.map(({ id }) => id),
+        productIds: products.map(({ id }) => id),
+        variantIds: variants.map(({ id }) => id),
+        establishmentIds: establishments.map(({ id }) => id),
+      },
       strategy: 'candidate',
       candidateCounts,
-    };
-  }
-
-  private buildBroadTextSearchWhere(
-    query: string,
-  ): Prisma.ProductOfferWhereInput {
-    const insensitiveContains = {
-      contains: query,
-      mode: 'insensitive' as const,
-    };
-
-    return {
-      OR: [
-        { displayName: insensitiveContains },
-        { packageLabel: insensitiveContains },
-        { catalogProduct: { name: insensitiveContains } },
-        { productVariant: { displayName: insensitiveContains } },
-        { establishment: { unitName: insensitiveContains } },
-        { establishment: { neighborhood: insensitiveContains } },
-      ],
     };
   }
 
@@ -601,79 +593,49 @@ export class PublicPricingService {
     };
   }
 
-  private groupRegionalOffers(
-    offers: Array<ReturnType<PublicPricingService['projectRegionalOffer']>>,
-  ) {
-    const grouped = new Map<
-      string,
-      Array<ReturnType<PublicPricingService['projectRegionalOffer']>>
-    >();
+  /** Chaves de ordenação de uma variante, com as mesmas fórmulas de projectRegionalOffer. */
+  private toSortableGroup(variant: RankedRegionalVariant) {
+    const comparison = this.calculateComparison(
+      variant.prices.map((priceAmount) => ({ priceAmount })),
+    );
+    const cheapestPriceAmount = variant.best.priceAmount;
+    const round = (value: number) => Number(Math.max(0, value).toFixed(2));
 
-    for (const offer of offers) {
-      const key = offer.productVariantId;
-      grouped.set(key, [...(grouped.get(key) ?? []), offer]);
-    }
-
-    return [...grouped.values()]
-      .map((entries) => {
-        const sorted = [...entries].sort((left, right) => {
-          if (left.priceAmount !== right.priceAmount) {
-            return left.priceAmount - right.priceAmount;
-          }
-
-          return (
-            new Date(right.observedAt).getTime() -
-            new Date(left.observedAt).getTime()
-          );
-        });
-        const bestOffer = sorted[0];
-        const prices = sorted.map((entry) => entry.priceAmount);
-        const secondCheapestPriceAmount = sorted[1]?.priceAmount;
-        const averagePriceAmount = Number(
-          (
-            prices.reduce((sum, price) => sum + price, 0) / prices.length
-          ).toFixed(2),
-        );
-
-        return {
-          id: bestOffer.productVariantId,
-          catalogProductId: bestOffer.catalogProductId,
-          productVariantId: bestOffer.productVariantId,
-          productName: bestOffer.productName,
-          category: bestOffer.category,
-          variantName: bestOffer.variantName,
-          imageUrl: bestOffer.imageUrl,
-          packageLabel: bestOffer.packageLabel,
-          bestOffer,
-          alternativeOffers: sorted.slice(1),
-          offers: sorted,
-          establishmentCount: sorted.length,
-          cheapestPriceAmount: bestOffer.priceAmount,
-          secondCheapestPriceAmount,
-          savingsVsSecondCheapest: Number(
-            Math.max(
-              0,
-              (secondCheapestPriceAmount ?? bestOffer.priceAmount) -
-                bestOffer.priceAmount,
-            ).toFixed(2),
-          ),
-          averagePriceAmount,
-          highestPriceAmount: Math.max(...prices),
-        };
-      })
-      .sort((left, right) => {
-        if (left.productName !== right.productName) {
-          return left.productName.localeCompare(right.productName);
-        }
-
-        return left.cheapestPriceAmount - right.cheapestPriceAmount;
-      });
+    return {
+      offerIds: variant.offerIds,
+      productName: variant.productName,
+      variantName: variant.variantName,
+      cheapestPriceAmount,
+      savingsVsSecondCheapest: round(
+        comparison.secondCheapestPriceAmount - cheapestPriceAmount,
+      ),
+      bestOffer: {
+        savingsVsRegionalAverage: round(
+          comparison.averagePriceAmount - cheapestPriceAmount,
+        ),
+        savingsVsComparison: round(
+          comparison.secondCheapestPriceAmount - cheapestPriceAmount,
+        ),
+        confidenceLevel: variant.best.confidenceLevel,
+        observedAt: variant.best.observedAt.toISOString(),
+      },
+    };
   }
 
-  private sortRegionalOfferGroups(
-    groups: ReturnType<PublicPricingService['groupRegionalOffers']>,
-    sort: PublicOfferSort,
+  private static compareByProductName(
+    left: { productName: string; cheapestPriceAmount: number },
+    right: { productName: string; cheapestPriceAmount: number },
   ) {
+    if (left.productName !== right.productName) {
+      return left.productName.localeCompare(right.productName);
+    }
+
+    return left.cheapestPriceAmount - right.cheapestPriceAmount;
+  }
+
+  private sortRegionalOfferGroups<
+    T extends ReturnType<PublicPricingService['toSortableGroup']>,
+  >(groups: T[], sort: PublicOfferSort) {
     return [...groups].sort((left, right) => {
       if (sort === 'lowest-price') {
         return left.cheapestPriceAmount - right.cheapestPriceAmount;
@@ -708,10 +670,28 @@ export class PublicPricingService {
         );
       }
 
-      return (left.variantName ?? left.productName).localeCompare(
+      return PublicPricingService.ptBrCollator.compare(
+        left.variantName ?? left.productName,
         right.variantName ?? right.productName,
-        'pt-BR',
       );
     });
+  }
+
+  private distanceInKm(
+    originLat: number,
+    originLng: number,
+    destLat: number,
+    destLng: number,
+  ) {
+    const R = 6371;
+    const toRad = (v: number) => (v * Math.PI) / 180;
+    const dLat = toRad(destLat - originLat);
+    const dLng = toRad(destLng - originLng);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(originLat)) *
+        Math.cos(toRad(destLat)) *
+        Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
   }
 }

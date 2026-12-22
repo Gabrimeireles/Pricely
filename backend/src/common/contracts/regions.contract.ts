@@ -69,25 +69,6 @@ export interface RegionalOffersContract {
     neighborhood: string;
     confidenceLevel: 'high' | 'medium' | 'low';
   }>;
-  groupedOffers?: Array<{
-    id: string;
-    catalogProductId: string;
-    productVariantId: string;
-    productName: string;
-    category: string;
-    variantName?: string;
-    imageUrl?: string | null;
-    packageLabel: string;
-    bestOffer: RegionalOffersContract['offers'][number];
-    alternativeOffers: RegionalOffersContract['offers'];
-    offers: RegionalOffersContract['offers'];
-    establishmentCount: number;
-    cheapestPriceAmount: number;
-    secondCheapestPriceAmount?: number;
-    savingsVsSecondCheapest: number;
-    averagePriceAmount: number;
-    highestPriceAmount: number;
-  }>;
   pagination: {
     page: number;
     pageSize: number;

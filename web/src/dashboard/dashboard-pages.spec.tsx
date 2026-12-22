@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ReactElement } from 'react';
 import {
   cleanup,
   fireEvent,
@@ -17,6 +18,9 @@ import {
   vi,
 } from 'vitest';
 
+import { resetPricely } from '@/test/pricely-mock';
+import { TestQueryProvider } from '@/test/query-client';
+
 import {
   AdminCatalogPage,
   AdminEstablishmentsPage,
@@ -29,6 +33,9 @@ import {
   AdminRegionsPage,
   AdminUsersPage,
 } from './dashboard-pages';
+
+const renderWithQuery = (ui: ReactElement) =>
+  render(ui, { wrapper: TestQueryProvider });
 
 const fetchAdminMetrics = vi.fn();
 const fetchAdminPublicSearchMetrics = vi.fn();
@@ -65,18 +72,7 @@ const monetaryPrivacyMockState = vi.hoisted(() => ({
   isMoneyVisible: true,
 }));
 
-vi.mock('@/app/pricely-context', () => ({
-  usePricely: () => ({
-    accessToken: 'token',
-    currentUser: {
-      id: 'admin-1',
-      email: 'admin@pricely.local',
-      displayName: 'Admin',
-      role: 'admin',
-    },
-    lists: [],
-  }),
-}));
+vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 
 vi.mock('@/app/monetary-privacy-context', () => ({
   useMonetaryPrivacy: () => ({
@@ -307,6 +303,16 @@ describe('Admin dashboard pages', () => {
   });
 
   beforeEach(() => {
+    resetPricely({
+      accessToken: 'token',
+      currentUser: {
+        id: 'admin-1',
+        email: 'admin@pricely.local',
+        displayName: 'Admin',
+        role: 'admin',
+      },
+      lists: [],
+    });
     fetchAdminMetrics.mockReset();
     fetchAdminPublicSearchMetrics.mockReset();
     fetchAdminQueueHealth.mockReset();
@@ -403,7 +409,7 @@ describe('Admin dashboard pages', () => {
       recentFailures: [],
     });
 
-    render(<AdminOverviewPage />);
+    renderWithQuery(<AdminOverviewPage />);
 
     expect(await screen.findByText('Saúde das filas')).toBeTruthy();
     expect(screen.getByText('Fila de ações')).toBeTruthy();
@@ -439,7 +445,7 @@ describe('Admin dashboard pages', () => {
       recentFailures: [],
     });
 
-    render(<AdminOverviewPage />);
+    renderWithQuery(<AdminOverviewPage />);
 
     expect(
       await screen.findByText(/Nenhuma m[eé]trica operacional ainda/),
@@ -579,7 +585,7 @@ describe('Admin dashboard pages', () => {
     retryAdminNotificationDelivery.mockResolvedValue({});
     cancelAdminNotificationDelivery.mockResolvedValue({});
 
-    render(<AdminQueuePage />);
+    renderWithQuery(<AdminQueuePage />);
 
     expect(await screen.findByText('Saude da fila')).toBeTruthy();
     expect(screen.getByText('Jobs recentes')).toBeTruthy();
@@ -590,9 +596,9 @@ describe('Admin dashboard pages', () => {
     expect(screen.getByLabelText('Abrir detalhe do job job-1')).toBeTruthy();
     expect(await screen.findByText('Entregas de notificações')).toBeTruthy();
     expect(screen.getByText('Preco menor para arroz')).toBeTruthy();
-    expect(screen.getAllByText(/cl\*\*\*@pricely.local/).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText(/cl\*\*\*@pricely.local/).length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText('Lista pronta')).toBeTruthy();
     expect(screen.getByText(/android redacted:il-123/)).toBeTruthy();
     expect(screen.getByText(/provider rejected \[email\]/)).toBeTruthy();
@@ -648,7 +654,7 @@ describe('Admin dashboard pages', () => {
     fetchAdminProcessingJobs.mockResolvedValue([]);
     fetchAdminNotificationDeliveries.mockResolvedValue([]);
 
-    render(<AdminQueuePage />);
+    renderWithQuery(<AdminQueuePage />);
 
     const destinationInput = await screen.findByLabelText('Destino');
     fireEvent.change(destinationInput, {
@@ -735,7 +741,7 @@ describe('Admin dashboard pages', () => {
       },
     });
 
-    render(<AdminQueueDetailPage />);
+    renderWithQuery(<AdminQueueDetailPage />);
 
     expect(
       (await screen.findAllByText('Lista: Compra da semana')).length,
@@ -830,7 +836,7 @@ describe('Admin dashboard pages', () => {
       isActive: false,
     });
 
-    render(<AdminCatalogPage />);
+    renderWithQuery(<AdminCatalogPage />);
 
     expect(await screen.findByLabelText('Buscar no catalogo')).toBeTruthy();
     expect(screen.getByText('Bancada de variantes')).toBeTruthy();
@@ -861,7 +867,7 @@ describe('Admin dashboard pages', () => {
       expect(deleteAdminProduct).toHaveBeenCalledWith('token', 'product-1');
     });
 
-    render(<AdminPricesPage />);
+    renderWithQuery(<AdminPricesPage />);
     expect(
       (await screen.findAllByAltText('Cafe Pilao 500g')).length,
     ).toBeGreaterThan(0);
@@ -879,7 +885,7 @@ describe('Admin dashboard pages', () => {
     ]);
     createAdminOffer.mockResolvedValue({ id: 'offer-1' });
 
-    render(<AdminPricesPage />);
+    renderWithQuery(<AdminPricesPage />);
 
     const selects = await screen.findAllByRole('combobox');
     fireEvent.change(selects[0], { target: { value: 'variant-1' } });
@@ -912,7 +918,7 @@ describe('Admin dashboard pages', () => {
     ]);
     updateAdminOffer.mockResolvedValue({ id: 'offer-1' });
 
-    render(<AdminPricesPage />);
+    renderWithQuery(<AdminPricesPage />);
 
     fireEvent.click(
       await screen.findByRole('button', { name: /Ver variantes/ }),
@@ -947,7 +953,7 @@ describe('Admin dashboard pages', () => {
       },
     ]);
 
-    render(<AdminPricesPage />);
+    renderWithQuery(<AdminPricesPage />);
 
     const selects = await screen.findAllByRole('combobox');
     fireEvent.change(selects[0], { target: { value: 'variant-1' } });
@@ -977,7 +983,7 @@ describe('Admin dashboard pages', () => {
       ),
     );
 
-    render(<AdminPricesPage />);
+    renderWithQuery(<AdminPricesPage />);
 
     const selects = await screen.findAllByRole('combobox');
     fireEvent.change(selects[0], { target: { value: 'variant-1' } });
@@ -1033,12 +1039,12 @@ describe('Admin dashboard pages', () => {
       },
     ]);
 
-    render(<AdminRegionsPage />);
+    renderWithQuery(<AdminRegionsPage />);
     expect(await screen.findByText('Cidades públicas')).toBeTruthy();
     expect(screen.getAllByText(/Sao Paulo/).length).toBeGreaterThan(0);
     expect(screen.getByText('12 produtos auditados')).toBeTruthy();
 
-    render(<AdminEstablishmentsPage />);
+    renderWithQuery(<AdminEstablishmentsPage />);
     expect(await screen.findByText('Unidades por cidade')).toBeTruthy();
     expect(screen.getAllByText('Unidade Pinheiros').length).toBeGreaterThan(0);
   });
@@ -1128,7 +1134,7 @@ describe('Admin dashboard pages', () => {
       },
     ]);
 
-    render(<AdminReceiptsPage />);
+    renderWithQuery(<AdminReceiptsPage />);
 
     expect(await screen.findByText('Notas fiscais processadas')).toBeTruthy();
     expect(screen.getByText('Ação agora')).toBeTruthy();
@@ -1184,7 +1190,7 @@ describe('Admin dashboard pages', () => {
     monetaryPrivacyMockState.isMoneyVisible = false;
     fetchAdminReceiptProcessing.mockResolvedValue([buildReceiptAudit()]);
 
-    render(<AdminReceiptsPage />);
+    renderWithQuery(<AdminReceiptsPage />);
 
     expect(await screen.findByText('Notas fiscais processadas')).toBeTruthy();
     fireEvent.click(screen.getByText('Ver conteúdo e matcher'));
@@ -1203,7 +1209,7 @@ describe('Admin dashboard pages', () => {
       }),
     ]);
 
-    render(<AdminReceiptsPage />);
+    renderWithQuery(<AdminReceiptsPage />);
 
     expect(await screen.findByText('Notas fiscais processadas')).toBeTruthy();
     expect(
@@ -1231,7 +1237,7 @@ describe('Admin dashboard pages', () => {
     );
     releaseAdminReceiptProcessing.mockResolvedValue(buildReceiptAudit());
 
-    render(<AdminReceiptAuditPage />);
+    renderWithQuery(<AdminReceiptAuditPage />);
 
     expect(await screen.findByText('Auditoria da nota fiscal')).toBeTruthy();
     expect(screen.getByText(/Mercado Centro/)).toBeTruthy();
@@ -1250,7 +1256,7 @@ describe('Admin dashboard pages', () => {
     fetchAdminReceiptProcessingDetail.mockResolvedValue(buildReceiptAudit());
     reprocessAdminReceiptProcessing.mockResolvedValue(buildReceiptAudit());
 
-    render(<AdminReceiptAuditPage />);
+    renderWithQuery(<AdminReceiptAuditPage />);
 
     expect(await screen.findByText('Reprocessar')).toBeTruthy();
     const reprocessButtons = screen.getAllByText('Reprocessar');
@@ -1284,7 +1290,7 @@ describe('Admin dashboard pages', () => {
       }),
     );
 
-    render(<AdminReceiptAuditPage />);
+    renderWithQuery(<AdminReceiptAuditPage />);
 
     expect(await screen.findByText('Auditoria da nota fiscal')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Recusar' }));
@@ -1338,7 +1344,7 @@ describe('Admin dashboard pages', () => {
     setAdminUserPremium.mockResolvedValue({});
     grantAdminUserTokens.mockResolvedValue({});
 
-    render(<AdminUsersPage />);
+    renderWithQuery(<AdminUsersPage />);
 
     expect((await screen.findAllByText('Usuarios')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Cliente Teste').length).toBeGreaterThan(0);

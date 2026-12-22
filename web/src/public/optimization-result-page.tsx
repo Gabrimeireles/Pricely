@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { OptimizationModeId } from '@/app/types';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -129,21 +131,46 @@ function ItemRow({ d, open, onToggle }: { d: ItemData; open: boolean; onToggle: 
   );
 }
 
+const OPT_MODES: { id: OptimizationModeId; label: string; desc: string }[] = [
+  { id: 'local_unique', label: 'Mais barata próxima', desc: '1 loja dentro do seu raio' },
+  { id: 'local_multi', label: 'Distribuída próxima', desc: 'Várias lojas dentro do seu raio' },
+  { id: 'global_unique', label: 'Mais barata cidade', desc: '1 loja em qualquer lugar da cidade' },
+  { id: 'global_multi', label: 'Distribuída cidade', desc: 'Várias lojas em toda a cidade' },
+];
+
 export function OptimizationResultPage() {
   const navigate = useNavigate();
   const { listId } = useParams<{ listId: string }>();
   const { radius } = useLocationCtx();
-  const { optimizationResults, loadLatestOptimization, lists } = usePricely();
+  const { optimizationResults, loadLatestOptimization, runOptimization, preferredMode, locationPreferences, lists } = usePricely();
   const [open, setOpen] = useState(-1);
-  const [loading, setLoading] = useState(false);
+  const [selectedMode, setSelectedMode] = useState<OptimizationModeId>(preferredMode);
 
-  useEffect(() => {
+  const latestQuery = useQuery({
+    queryKey: ['latest-optimization', listId],
+    queryFn: () => (listId ? loadLatestOptimization(listId) : null),
+    enabled: Boolean(listId) && !(listId && optimizationResults[listId]),
+    meta: { warnLabel: 'resultado mais recente indisponível' },
+  });
+  const [running, setRunning] = useState(false);
+  const loading = running || latestQuery.isFetching;
+
+  const activeLocationPref = locationPreferences.find((p) => p.isDefault && p.latitude && p.longitude) ?? null;
+
+  const handleRun = async (mode = selectedMode) => {
     if (!listId) return;
-    if (!optimizationResults[listId]) {
-      setLoading(true);
-      void loadLatestOptimization(listId).finally(() => setLoading(false));
+    setRunning(true);
+    try {
+      await runOptimization(listId, mode, {
+        coverageRadiusKm: radius,
+        userLocationPreferenceId: activeLocationPref?.id,
+      });
+    } catch {
+      toast.error('Erro ao otimizar. Verifique se a lista tem itens e sua localização está configurada.');
+    } finally {
+      setRunning(false);
     }
-  }, [listId]);
+  };
 
   const result = listId ? optimizationResults[listId] : undefined;
   const list = lists.find((l) => l.id === listId);
@@ -164,8 +191,32 @@ export function OptimizationResultPage() {
   if (!result) {
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
-        <XCircleIcon className="size-10 text-muted-foreground" />
-        <p className="text-[15px] text-muted-foreground">Nenhum resultado de otimização encontrado para esta lista.</p>
+        <SparklesIcon className="size-10 text-muted-foreground" />
+        <p className="text-[17px] font-semibold">Nenhuma otimização encontrada</p>
+        <p className="max-w-sm text-[14px] text-muted-foreground">
+          Escolha um modo e execute a otimização para encontrar os melhores preços.
+        </p>
+        <div className="mt-2 grid w-full max-w-sm grid-cols-2 gap-2 text-left">
+          {OPT_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setSelectedMode(m.id)}
+              className={`rounded-xl border px-3 py-2.5 transition-colors ${
+                selectedMode === m.id
+                  ? 'border-primary bg-[var(--ds-primary-soft)] text-primary'
+                  : 'border-border bg-card hover:bg-muted'
+              }`}
+            >
+              <div className="text-[13px] font-semibold">{m.label}</div>
+              <div className="text-[11.5px] text-muted-foreground">{m.desc}</div>
+            </button>
+          ))}
+        </div>
+        <Button onClick={() => handleRun(selectedMode)} disabled={loading} className="mt-2">
+          <SparklesIcon className="size-4" />
+          {loading ? 'Otimizando…' : 'Otimizar agora'}
+        </Button>
         <Button variant="outline" onClick={() => navigate('/listas')}>Voltar para listas</Button>
       </div>
     );
@@ -228,6 +279,7 @@ export function OptimizationResultPage() {
   }
   const storePlan = Array.from(storeMap.entries())
     .sort((a, b) => (a[1].distanceKm ?? 99) - (b[1].distanceKm ?? 99));
+  const lastStopDistanceKm = storePlan[storePlan.length - 1]?.[1].distanceKm;
 
   const distinctStoreCount = storeMap.size;
   const coveredCount = selectedSelections.length;
@@ -254,12 +306,10 @@ export function OptimizationResultPage() {
           <>
             <Button
               variant="outline"
-              onClick={() => {
-                toast.info('Recalculando…');
-                if (listId) void loadLatestOptimization(listId);
-              }}
+              disabled={loading}
+              onClick={() => handleRun()}
             >
-              <SparklesIcon className="size-4" /> Recalcular
+              <SparklesIcon className="size-4" /> {loading ? 'Recalculando…' : 'Recalcular'}
             </Button>
             <Button
               onClick={() => listId && navigate(`/listas/${listId}/checklist`)}
@@ -296,38 +346,52 @@ export function OptimizationResultPage() {
             </div>
           </Card>
 
-          <Card className="flex flex-wrap items-center gap-4 rounded-2xl p-4">
-            <div className="flex items-center gap-2">
-              <MapPinIcon className="size-[18px] text-[var(--ds-location)]" />
-              <div>
-                <div className="text-[12px] text-[var(--ds-location)]">Modo</div>
-                <div className="text-[13.5px] font-semibold">Menor preço perto de mim</div>
-              </div>
+          <Card className="rounded-2xl p-4">
+            <div className="mb-1.5 text-[12px] font-semibold text-muted-foreground">
+              Modo de otimização — selecione e clique em Recalcular
             </div>
-            <div className="hidden h-[30px] w-px bg-border sm:block" />
-            <div className="flex items-center gap-2">
-              <ShieldCheckIcon className="size-[18px] text-[var(--ds-savings)]" />
-              <div>
-                <div className="text-[12px] text-muted-foreground">Precisão</div>
-                <div className="text-[13.5px] font-semibold">
-                  {selectedSelections.filter((s) => s.trustLevel === 'high').length} itens alta confiança
-                </div>
-              </div>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {OPT_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSelectedMode(m.id)}
+                  className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                    selectedMode === m.id
+                      ? 'border-primary bg-[var(--ds-primary-soft)] text-primary'
+                      : 'border-border bg-card hover:bg-muted'
+                  }`}
+                >
+                  <div className="text-[12.5px] font-semibold leading-tight">{m.label}</div>
+                  <div className="text-[11px] text-muted-foreground">{m.desc}</div>
+                </button>
+              ))}
             </div>
-            {missingSelections.length > 0 && (
-              <>
-                <div className="hidden h-[30px] w-px bg-border sm:block" />
-                <div className="flex items-center gap-2">
-                  <AlertTriangleIcon className="size-[18px] text-[var(--ds-warning)]" />
-                  <div>
-                    <div className="text-[12px] text-[var(--ds-warning)]">Avisos</div>
-                    <div className="text-[13.5px] font-semibold">
-                      {missingSelections.length} {missingSelections.length === 1 ? 'item indisponível' : 'itens indisponíveis'}
-                    </div>
+            <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-border pt-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheckIcon className="size-[18px] text-[var(--ds-savings)]" />
+                <div>
+                  <div className="text-[12px] text-muted-foreground">Precisão</div>
+                  <div className="text-[13.5px] font-semibold">
+                    {selectedSelections.filter((s) => s.trustLevel === 'high').length} itens alta confiança
                   </div>
                 </div>
-              </>
-            )}
+              </div>
+              {missingSelections.length > 0 && (
+                <>
+                  <div className="hidden h-[30px] w-px bg-border sm:block" />
+                  <div className="flex items-center gap-2">
+                    <AlertTriangleIcon className="size-[18px] text-[var(--ds-warning)]" />
+                    <div>
+                      <div className="text-[12px] text-[var(--ds-warning)]">Avisos</div>
+                      <div className="text-[13.5px] font-semibold">
+                        {missingSelections.length} {missingSelections.length === 1 ? 'item indisponível' : 'itens indisponíveis'}
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </Card>
 
           <SectionTitle>Itens otimizados ({items.length})</SectionTitle>
@@ -343,9 +407,7 @@ export function OptimizationResultPage() {
             <div className="font-heading text-[15px] font-bold">Plano de compras</div>
             <div className="mb-3 text-[12.5px] text-muted-foreground">
               {storePlan.length} {storePlan.length === 1 ? 'parada' : 'paradas'}
-              {storePlan.length > 0 && storePlan[storePlan.length - 1][1].distanceKm != null
-                ? ` · até ${storePlan[storePlan.length - 1][1].distanceKm!.toFixed(1)} km`
-                : ''}
+              {lastStopDistanceKm != null ? ` · até ${lastStopDistanceKm.toFixed(1)} km` : ''}
             </div>
             {storePlan.map(([name, info], i) => (
               <div key={name} className={`flex items-center gap-2.5 py-2.5 ${i ? 'border-t border-border' : ''}`}>

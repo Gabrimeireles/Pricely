@@ -30,4 +30,14 @@ module.exports = tseslint.config(
       ],
     },
   },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  // Node 22+ carrega ESM via require.
+  ...require('./eslint.agent-bans.mjs').default,
 );

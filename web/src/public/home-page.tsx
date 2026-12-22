@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -15,50 +14,32 @@ import {
 import { StatusBadge } from '@/components/design-system';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { CoverageMap } from '@/components/shopper/coverage-map';
 import { OfferCard } from '@/components/shopper/offer-card';
+import { StoreMap } from '@/components/shopper/store-map';
 import { SectionTitle } from '@/components/shopper/section';
 import { StatCard } from '@/components/shopper/stat-card';
-import { fetchRegionOffers } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
-import type { Offer } from '@/app/shopper-data';
+import { useCoveragePreview, useRegionOffers } from '@/app/queries';
 
 import { useLocationCtx } from './shopper-shell';
-
-function priceStr(n: number) {
-  return `R$ ${n.toFixed(2).replace('.', ',')}`;
-}
 
 export function HomePage() {
   const navigate = useNavigate();
   const { city, radius, openCoverage } = useLocationCtx();
-  const { lists, cityId, cities } = usePricely();
-  const [offers, setOffers] = useState<Offer[]>([]);
-  const [storeCount, setStoreCount] = useState(city.stores);
+  const { lists, cityId, locationPreferences } = usePricely();
+  const { offers } = useRegionOffers({ pageSize: 4, radius, useLocation: true });
+  const coverage = useCoveragePreview({ radius });
+  const mapEstablishments = coverage.establishments;
+  const storeCount = coverage.storeCount ?? city.stores;
 
-  useEffect(() => {
-    const regionSlug = cityId ?? cities[0]?.id;
-    if (!regionSlug) return;
-    fetchRegionOffers(regionSlug, { pageSize: 4 })
-      .then((r) => {
-        setStoreCount(r.activeEstablishmentCount);
-        setOffers(
-          r.offers.slice(0, 4).map((o): Offer => ({
-            id: o.id,
-            title: o.displayName,
-            pack: o.packageLabel,
-            image: o.imageUrl ?? '',
-            store: o.storeName,
-            distance: '—',
-            price: priceStr(o.priceAmount),
-            save: o.savingsVsComparison != null ? priceStr(o.savingsVsComparison) : '',
-            trust: o.confidenceLevel,
-            score: o.confidenceLevel === 'high' ? 95 : o.confidenceLevel === 'medium' ? 75 : 50,
-          })),
-        );
-      })
-      .catch(() => {});
-  }, [cityId, cities]);
+  const activeLocation = locationPreferences.find(
+    (p) => p.isDefault && p.regionSlug === cityId,
+  ) ?? null;
+  const mapCenter = activeLocation?.latitude && activeLocation?.longitude
+    ? { lat: activeLocation.latitude, lng: activeLocation.longitude }
+    : null;
+
+
 
   const latestList = lists[0];
   const savings = latestList?.expectedSavings ?? 0;
@@ -202,7 +183,7 @@ export function HomePage() {
               </div>
               <StatusBadge tone="location">Raio {radius} km</StatusBadge>
             </div>
-            <CoverageMap height={150} radiusKm={radius} stores={storeCount} interactive={false} />
+            <StoreMap height={150} center={mapCenter} radiusKm={radius} establishments={mapEstablishments} />
             <Button variant="outline" onClick={openCoverage} className="mt-3 w-full rounded-xl text-primary">
               <MapPinIcon className="size-[15px]" /> Ver mapa completo
             </Button>
@@ -210,18 +191,30 @@ export function HomePage() {
         </div>
 
         {/* offers */}
-        {offers.length > 0 && (
-          <div>
-            <SectionTitle action="Ver todas as ofertas" onAction={() => navigate('/ofertas')}>
-              Ofertas recomendadas para você
-            </SectionTitle>
+        <div>
+          <SectionTitle action="Ver todas as ofertas" onAction={() => navigate('/ofertas')}>
+            {activeLocation?.latitude ? `Ofertas próximas (${radius} km)` : 'Ofertas recomendadas para você'}
+          </SectionTitle>
+          {offers.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">
+              <StoreIcon className="size-8 opacity-30" />
+              <p className="text-[14px]">
+                {activeLocation?.latitude
+                  ? `Nenhuma oferta encontrada no raio de ${radius} km`
+                  : 'Nenhuma oferta disponível no momento'}
+              </p>
+              {!activeLocation?.latitude && (
+                <p className="text-[12.5px] opacity-70">Configure sua localização para ver ofertas próximas</p>
+              )}
+            </div>
+          ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {offers.map((o) => (
                 <OfferCard key={o.id} offer={o} onClick={() => navigate('/ofertas')} />
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* right rail */}

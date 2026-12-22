@@ -8,8 +8,7 @@ import {
   OPTIMIZATION_QUEUE,
   RECEIPT_PROCESSING_QUEUE,
 } from '../../../src/common/queue/queue.tokens';
-import { HttpExceptionFilter } from '../../../src/common/errors/http-exception.filter';
-import { AppValidationPipe } from '../../../src/common/validation/validation.pipe';
+import { configureApp } from '../../../src/configure-app';
 import { PrismaService } from '../../../src/persistence/prisma.service';
 
 type StoredUser = {
@@ -240,8 +239,7 @@ describe('Shared auth integration', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new AppValidationPipe());
-    app.useGlobalFilters(new HttpExceptionFilter());
+    configureApp(app);
     await app.init();
   });
 
