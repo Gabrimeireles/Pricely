@@ -34,7 +34,11 @@ describe('configureApp (a mesma config de main.ts)', () => {
   });
 
   afterAll(async () => {
-    process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
+    if (previousOrigins === undefined) {
+      delete process.env.CORS_ALLOWED_ORIGINS;
+    } else {
+      process.env.CORS_ALLOWED_ORIGINS = previousOrigins;
+    }
     await app.close();
   });
 
