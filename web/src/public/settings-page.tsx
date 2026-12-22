@@ -89,16 +89,22 @@ export function SettingsPage() {
   const prefsLoaded = prefsQuery.isFetched;
   const [syncedPrefs, setSyncedPrefs] = useState(prefsQuery.data);
   if (prefsQuery.data && prefsQuery.data !== syncedPrefs) {
-    setSyncedPrefs(prefsQuery.data);
-    setPush(prefsQuery.data.inAppEnabled);
-    setPrice(prefsQuery.data.priceDropsEnabled);
-    setReceipts(prefsQuery.data.receiptOutcomesEnabled);
-    setEmail(prefsQuery.data.emailEnabled);
-    setMobilePush(prefsQuery.data.pushEnabled);
-    setQuiet(prefsQuery.data.quietHoursEnabled);
-    const { quietHoursStartMinute: start, quietHoursEndMinute: end } = prefsQuery.data;
-    if (start != null && end != null) setQuietWindow(`${start}-${end}`);
-    if (prefsQuery.data.quietHoursTimezone) setTimezone(prefsQuery.data.quietHoursTimezone);
+    const next = prefsQuery.data;
+    // Só o que o servidor mudou: um refetch (ex.: ao cadastrar o e-mail) não apaga o que não foi salvo.
+    // Depois de salvar, syncedPrefs vira undefined e tudo vem do que o servidor gravou.
+    const changed = (key: keyof typeof next) => !syncedPrefs || syncedPrefs[key] !== next[key];
+    setSyncedPrefs(next);
+    if (changed('inAppEnabled')) setPush(next.inAppEnabled);
+    if (changed('priceDropsEnabled')) setPrice(next.priceDropsEnabled);
+    if (changed('receiptOutcomesEnabled')) setReceipts(next.receiptOutcomesEnabled);
+    if (changed('emailEnabled')) setEmail(next.emailEnabled);
+    if (changed('pushEnabled')) setMobilePush(next.pushEnabled);
+    if (changed('quietHoursEnabled')) setQuiet(next.quietHoursEnabled);
+    const { quietHoursStartMinute: start, quietHoursEndMinute: end } = next;
+    if ((changed('quietHoursStartMinute') || changed('quietHoursEndMinute')) && start != null && end != null) {
+      setQuietWindow(`${start}-${end}`);
+    }
+    if (changed('quietHoursTimezone') && next.quietHoursTimezone) setTimezone(next.quietHoursTimezone);
   }
 
   async function savePrefs() {
@@ -116,6 +122,7 @@ export function SettingsPage() {
         quietHoursEndMinute: quietEnd,
         quietHoursTimezone: timezone,
       });
+      setSyncedPrefs(undefined);
       queryClient.setQueryData(notificationPreferencesKey(accessToken), saved);
       const nextRefused = {
         email: email && !saved.emailEnabled,
@@ -187,6 +194,7 @@ export function SettingsPage() {
         <Section title="Notificações">
           <Row label="Notificações in-app" desc="Status de otimização e notas">
             <Switch
+              aria-label="Notificações in-app"
               checked={push}
               onCheckedChange={setPush}
               className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
@@ -194,6 +202,7 @@ export function SettingsPage() {
           </Row>
           <Row label="Alertas de preço" desc="Quando um item da lista baixar de preço" top>
             <Switch
+              aria-label="Alertas de preço"
               checked={price}
               onCheckedChange={setPrice}
               className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
@@ -201,6 +210,7 @@ export function SettingsPage() {
           </Row>
           <Row label="Resultado de notas fiscais" desc="Quando uma nota for processada" top>
             <Switch
+              aria-label="Resultado de notas fiscais"
               checked={receipts}
               onCheckedChange={setReceipts}
               className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
@@ -214,7 +224,7 @@ export function SettingsPage() {
             desc={
               refused.email
                 ? 'Confirme um e-mail para receber notificações por e-mail.'
-                : 'Avisos no e-mail confirmado da conta'
+                : 'Avisos no e-mail de notificações confirmado'
             }
             top
           >

@@ -12,23 +12,28 @@ import type { NotificationPreferencesResponse } from '@/app/api';
 import { resetPricely } from '@/test/pricely-mock';
 import { TestQueryProvider } from '@/test/query-client';
 
-const { fetchNotificationPreferences, updateNotificationPreferences, toast } =
-  vi.hoisted(() => ({
-    fetchNotificationPreferences: vi.fn(),
-    updateNotificationPreferences: vi.fn(),
-    toast: {
-      success: vi.fn(),
-      warning: vi.fn(),
-      error: vi.fn(),
-      info: vi.fn(),
-    },
-  }));
+const {
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+  requestEmailDestination,
+  toast,
+} = vi.hoisted(() => ({
+  fetchNotificationPreferences: vi.fn(),
+  updateNotificationPreferences: vi.fn(),
+  requestEmailDestination: vi.fn(),
+  toast: {
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  },
+}));
 
 vi.mock('@/app/api', () => ({
   fetchNotificationPreferences,
   updateNotificationPreferences,
   fetchEmailDestination: vi.fn().mockResolvedValue(null),
-  requestEmailDestination: vi.fn(),
+  requestEmailDestination,
 }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
@@ -148,7 +153,10 @@ describe('SettingsPage notification channels', () => {
       ...input,
       pushEnabled: false,
     }));
-    fetchNotificationPreferences.mockResolvedValue({ ...prefs, inAppEnabled: false });
+    fetchNotificationPreferences.mockResolvedValue({
+      ...prefs,
+      inAppEnabled: false,
+    });
     renderPage();
     await waitFor(() =>
       expect(fetchNotificationPreferences).toHaveBeenCalled(),
@@ -198,6 +206,52 @@ describe('SettingsPage notification channels', () => {
           quietHoursStartMinute: 1380,
           quietHoursEndMinute: 360,
           quietHoursTimezone: 'America/Cuiaba',
+        }),
+      ),
+    );
+  });
+
+  it('keeps unsaved toggles when the notification email changes', async () => {
+    // E-mail já confirmado: trocar o e-mail faz o servidor desligar o canal, e a página recebe dados novos.
+    fetchNotificationPreferences.mockResolvedValue({
+      ...prefs,
+      emailEnabled: true,
+    });
+    requestEmailDestination.mockResolvedValue({
+      id: 'd1',
+      email: 'ana@exemplo.com',
+      status: 'pending',
+    });
+    renderPage();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('switch', { name: 'E-mail' })
+          .getAttribute('aria-checked'),
+      ).toBe('true'),
+    );
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Alertas de preço' }));
+    fireEvent.change(await screen.findByLabelText('E-mail para notificações'), {
+      target: { value: 'ana@exemplo.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar confirmação' }));
+    await screen.findByText('Aguardando confirmação');
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('switch', { name: 'E-mail' })
+          .getAttribute('aria-checked'),
+      ).toBe('false'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() =>
+      expect(updateNotificationPreferences).toHaveBeenCalledWith(
+        'tok',
+        expect.objectContaining({
+          priceDropsEnabled: false,
+          emailEnabled: false,
         }),
       ),
     );

@@ -905,7 +905,9 @@ async function apiFetch<T>(
       message = payload;
     }
 
-    throw new Error(message || `Request failed with status ${response.status}`);
+    throw Object.assign(new Error(message || `Request failed with status ${response.status}`), {
+      status: response.status,
+    });
   }
 
   // GET sem recurso responde 200 com corpo vazio (ex.: destino de e-mail ainda não cadastrado).

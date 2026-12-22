@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom';
 import { MailCheckIcon, MailIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { requestEmailDestination } from '@/app/api';
+import {
+  requestEmailDestination,
+  type NotificationPreferencesResponse,
+} from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import {
   emailDestinationKey,
@@ -19,6 +22,12 @@ const STATUS_LABEL = {
   pending: 'Aguardando confirmação',
   verified: 'Confirmado',
   unsubscribed: 'Descadastrado',
+} as const;
+
+const STATUS_TONE = {
+  pending: 'primary',
+  verified: 'savings',
+  unsubscribed: 'warning',
 } as const;
 
 export function EmailDestinationSection() {
@@ -42,9 +51,10 @@ export function EmailDestinationSection() {
       );
       queryClient.setQueryData(emailDestinationKey(accessToken), saved);
       // O backend desliga o canal de e-mail até a confirmação.
-      await queryClient.invalidateQueries({
-        queryKey: notificationPreferencesKey(accessToken),
-      });
+      queryClient.setQueryData<NotificationPreferencesResponse>(
+        notificationPreferencesKey(accessToken),
+        (prefs) => prefs && { ...prefs, emailEnabled: false },
+      );
       setDevToken(verificationToken ?? null);
       setEditing(false);
       toast.success(`Enviamos a confirmação para ${saved.email}`);
@@ -59,8 +69,11 @@ export function EmailDestinationSection() {
     }
   }
 
-  const showForm = editing || !destination;
+  // Carregando ou com falha não é "sem e-mail": mostrar o formulário aí convidaria a sobrescrever um e-mail confirmado.
+  const unknown = destinationQuery.isPending || destinationQuery.isError;
+  const showForm = !unknown && (editing || !destination);
   const resend = () => {
+    setDevToken(null);
     setEmail(destination?.email ?? '');
     setEditing(true);
   };
@@ -70,13 +83,17 @@ export function EmailDestinationSection() {
       <div className="mb-2 text-[14px] font-semibold">
         E-mail de notificações
       </div>
+      {destinationQuery.isError ? (
+        <div className="text-[12.5px] text-destructive">
+          Não foi possível carregar o e-mail de notificações. Recarregue a
+          página.
+        </div>
+      ) : null}
       {destination && !showForm ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <MailIcon className="size-4 text-muted-foreground" />
           <span className="text-[14px]">{destination.email}</span>
-          <StatusBadge
-            tone={destination.status === 'verified' ? 'savings' : 'primary'}
-          >
+          <StatusBadge tone={STATUS_TONE[destination.status]}>
             {STATUS_LABEL[destination.status]}
           </StatusBadge>
           <div className="ml-auto flex gap-2">
@@ -89,6 +106,7 @@ export function EmailDestinationSection() {
               variant="ghost"
               size="sm"
               onClick={() => {
+                setDevToken(null);
                 setEmail('');
                 setEditing(true);
               }}

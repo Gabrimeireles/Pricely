@@ -10,7 +10,8 @@ type State =
   | { kind: 'idle' }
   | { kind: 'sending' }
   | { kind: 'done'; email: string }
-  | { kind: 'error' };
+  | { kind: 'error' }
+  | { kind: 'retry' };
 
 // Confirmar exige um clique: leitores de link de e-mail abrem a URL sozinhos.
 export function ConfirmEmailPage() {
@@ -29,8 +30,10 @@ export function ConfirmEmailPage() {
         queryKey: ['notification-preferences'],
       });
       setState({ kind: 'done', email: confirmed.email });
-    } catch {
-      setState({ kind: 'error' });
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      // 404/400: token desconhecido ou já usado. Outra falha (rede, 5xx) deixa tentar de novo.
+      setState({ kind: status === 404 || status === 400 ? 'error' : 'retry' });
     }
   }
 
@@ -59,7 +62,9 @@ export function ConfirmEmailPage() {
             ? `As notificações por e-mail estão ativas em ${state.email}.`
             : invalid
               ? 'Peça um novo link em Configurações → Notificações.'
-              : 'Confirme para receber avisos de preço, notas e listas neste e-mail.'}
+              : state.kind === 'retry'
+                ? 'Não foi possível confirmar agora. Tente de novo em instantes.'
+                : 'Confirme para receber avisos de preço, notas e listas neste e-mail.'}
         </p>
         <div className="flex flex-wrap gap-2">
           {!invalid && state.kind !== 'done' ? (

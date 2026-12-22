@@ -114,7 +114,9 @@ describe('e-mail de notificações', () => {
 
   it('explains an invalid or used link', async () => {
     confirmEmailDestination.mockRejectedValue(
-      new Error('Destino de email nao encontrado'),
+      Object.assign(new Error('Destino de email nao encontrado'), {
+        status: 404,
+      }),
     );
     renderAt('/confirmar-email?token=velho');
 
@@ -124,6 +126,54 @@ describe('e-mail de notificações', () => {
     expect(
       screen.queryByRole('button', { name: 'Confirmar e-mail' }),
     ).toBeNull();
+  });
+
+  it('keeps the confirm button after a network or server failure', async () => {
+    confirmEmailDestination.mockRejectedValue(
+      Object.assign(new Error('Bad Gateway'), { status: 502 }),
+    );
+    renderAt('/confirmar-email?token=tok-123');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar e-mail' }));
+
+    expect(await screen.findByText(/Tente de novo em instantes/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Confirmar e-mail' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Link inválido ou já usado')).toBeNull();
+  });
+
+  it('prefills the current email on resend and clears it to change', async () => {
+    fetchEmailDestination.mockResolvedValue({
+      id: 'd1',
+      email: 'ana@exemplo.com',
+      status: 'pending',
+    });
+    renderAt('/configuracoes');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reenviar' }));
+    expect(
+      (screen.getByLabelText('E-mail para notificações') as HTMLInputElement)
+        .value,
+    ).toBe('ana@exemplo.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Trocar e-mail' }),
+    );
+    expect(
+      (screen.getByLabelText('E-mail para notificações') as HTMLInputElement)
+        .value,
+    ).toBe('');
+  });
+
+  it('does not offer the form when the email cannot be loaded', async () => {
+    fetchEmailDestination.mockRejectedValue(new Error('offline'));
+    renderAt('/configuracoes');
+
+    expect(
+      await screen.findByText(/Não foi possível carregar o e-mail/),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('E-mail para notificações')).toBeNull();
   });
 
   it('treats a link without token as invalid', () => {
