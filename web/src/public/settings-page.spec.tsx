@@ -27,6 +27,8 @@ const { fetchNotificationPreferences, updateNotificationPreferences, toast } =
 vi.mock('@/app/api', () => ({
   fetchNotificationPreferences,
   updateNotificationPreferences,
+  fetchEmailDestination: vi.fn().mockResolvedValue(null),
+  requestEmailDestination: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));

@@ -908,7 +908,9 @@ async function apiFetch<T>(
     throw new Error(message || `Request failed with status ${response.status}`);
   }
 
-  return (await response.json()) as T;
+  // GET sem recurso responde 200 com corpo vazio (ex.: destino de e-mail ainda não cadastrado).
+  const body = await response.text();
+  return (body ? JSON.parse(body) : null) as T;
 }
 
 export async function signIn(email: string, password: string) {
@@ -1002,6 +1004,35 @@ export async function markAllNotificationsRead(token: string) {
     { method: 'POST' },
     token,
   );
+}
+
+export type EmailDestinationResponse = {
+  id: string;
+  email: string;
+  status: 'pending' | 'verified' | 'unsubscribed';
+  verifiedAt?: string | null;
+  unsubscribedAt?: string | null;
+  // Só fora de produção: sem envio real de e-mail (#541), é o único jeito de confirmar.
+  verificationToken?: string;
+};
+
+export async function fetchEmailDestination(token: string) {
+  return apiFetch<EmailDestinationResponse | null>('/notification-email-destination', {}, token);
+}
+
+export async function requestEmailDestination(token: string, email: string) {
+  return apiFetch<EmailDestinationResponse>(
+    '/notification-email-destination',
+    { method: 'POST', body: JSON.stringify({ email }) },
+    token,
+  );
+}
+
+export async function confirmEmailDestination(verificationToken: string) {
+  return apiFetch<EmailDestinationResponse>('/notification-email-destination/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token: verificationToken }),
+  });
 }
 
 export async function fetchNotificationPreferences(token: string) {

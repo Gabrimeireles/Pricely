@@ -13,6 +13,7 @@ import { PageHead } from '@/components/shopper/section';
 import { updateNotificationPreferences } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import { notificationPreferencesKey, useNotificationPreferencesQuery } from '@/app/queries';
+import { EmailDestinationSection } from './email-destination-section';
 import { useLocationCtx } from './shopper-shell';
 
 const QUIET_WINDOWS = ['1320-420', '1260-480', '0-420'];
@@ -205,6 +206,9 @@ export function SettingsPage() {
               className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
             />
           </Row>
+          <div className="border-t border-border">
+            <EmailDestinationSection />
+          </div>
           <Row
             label="E-mail"
             desc={
