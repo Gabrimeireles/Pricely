@@ -52,7 +52,9 @@ describe('exclusão de conta', () => {
     await screen.findByText('entrar');
     expect(deleteAccount).toHaveBeenCalledWith('token-1', 'minha-senha-1');
     expect(pricely.signOut).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem('pricely_sign_in_notice')).toBe('Sua conta foi excluída.');
+    expect(sessionStorage.getItem('pricely_sign_in_notice')).toBe(
+      'Sua conta foi excluída.',
+    );
   });
 
   it('senha errada mostra o erro e mantém a pessoa conectada', async () => {
@@ -70,6 +72,19 @@ describe('exclusão de conta', () => {
       ).toHaveProperty('disabled', false),
     );
     expect(pricely.signOut).not.toHaveBeenCalled();
+  });
+
+  it('sessão expirada desconecta e pede para entrar de novo', async () => {
+    deleteAccount.mockRejectedValue(
+      Object.assign(new Error('Unauthorized'), { status: 401 }),
+    );
+    renderSection();
+
+    await screen.findByText('entrar');
+    expect(pricely.signOut).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('pricely_sign_in_notice')).toBe(
+      'Sua sessão expirou. Entre de novo para excluir a conta.',
+    );
   });
 
   it('a página pública explica o caminho sem exigir login', () => {

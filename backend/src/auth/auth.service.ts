@@ -134,7 +134,8 @@ export class AuthService {
       );
     }
 
-    await this.prisma.userAccount.delete({ where: { id: user.id } });
+    // deleteMany: duas exclusões simultâneas não viram 500 na segunda.
+    await this.prisma.userAccount.deleteMany({ where: { id: user.id } });
     this.logger.log(`Deleted account ${user.id}`);
   }
 

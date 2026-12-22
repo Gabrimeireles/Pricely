@@ -267,6 +267,18 @@ void main() {
       expect(await cache.loadAuthToken(), 'token-del');
     });
 
+    test('expired access token signs out and asks to sign in again', () async {
+      final (controller, cache, _) = await signedIn(
+        () => http.Response('{"statusCode":401}', 401),
+      );
+
+      final error = await controller.deleteAccount('minha-senha-1');
+
+      expect(error, contains('Entre de novo'));
+      expect(controller.isAuthenticated, isFalse);
+      expect(await cache.loadAuthToken(), isNull);
+    });
+
     test('server failure keeps the session with a retry message', () async {
       final (controller, _, _) = await signedIn(() => http.Response('', 503));
 

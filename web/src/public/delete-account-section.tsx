@@ -22,19 +22,29 @@ export function DeleteAccountSection() {
     setError('');
     try {
       await deleteAccount(accessToken, password);
-      // A rota protegida leva para /entrar; o aviso vai pelo sessionStorage porque esse
-      // redirecionamento descarta o state da navegação.
-      sessionStorage.setItem(SIGN_IN_NOTICE_KEY, 'Sua conta foi excluída.');
-      signOut();
-      navigate('/entrar', { replace: true });
+      leaveTo('Sua conta foi excluída.');
     } catch (failure) {
+      const status = (failure as { status?: number }).status;
+      // O token de acesso dura 15 min e a web só o renova ao carregar: repetir nunca daria certo.
+      if (status === 401) {
+        leaveTo('Sua sessão expirou. Entre de novo para excluir a conta.');
+        return;
+      }
       setError(
-        (failure as { status?: number }).status === 403
+        status === 403
           ? (failure as Error).message
           : 'Não deu para excluir agora. Tente de novo em instantes.',
       );
       setSending(false);
     }
+  }
+
+  // A rota protegida leva para /entrar; o aviso vai pelo sessionStorage porque esse
+  // redirecionamento descarta o state da navegação.
+  function leaveTo(notice: string) {
+    sessionStorage.setItem(SIGN_IN_NOTICE_KEY, notice);
+    signOut();
+    navigate('/entrar', { replace: true });
   }
 
   if (!open) {

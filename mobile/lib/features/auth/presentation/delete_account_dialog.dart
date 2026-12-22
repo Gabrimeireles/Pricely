@@ -40,10 +40,12 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     });
     final error = await widget.authController.deleteAccount(_password.text);
     if (!mounted) return;
-    if (error == null) {
+    // Excluída, ou sessão expirada (o controller já desconectou): fecha e avisa.
+    if (error == null || !widget.authController.isAuthenticated) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop();
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Sua conta foi excluída.')),
+      messenger?.showSnackBar(
+        SnackBar(content: Text(error ?? 'Sua conta foi excluída.')),
       );
       return;
     }

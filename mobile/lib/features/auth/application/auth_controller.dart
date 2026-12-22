@@ -136,6 +136,11 @@ class AuthController extends ChangeNotifier {
         password: password,
       );
     } on ApiException catch (error) {
+      // O app não renova o token de acesso (15 min): no 401, desconecta para a pessoa entrar de novo.
+      if (error.statusCode == 401) {
+        await signOut();
+        return 'Sua sessão expirou. Entre de novo para excluir a conta.';
+      }
       // 403 traz o motivo (senha errada, conta de administrador); o resto é falha de rede ou servidor.
       return error.statusCode == 403
           ? _serverMessage(error.message) ?? 'Senha incorreta.'
