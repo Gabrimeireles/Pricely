@@ -1,18 +1,43 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { MapPinIcon, ShieldCheckIcon } from 'lucide-react';
+import { MapPinIcon, MoonStarIcon, ShieldCheckIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { StatusBadge } from '@/components/design-system';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { PageHead } from '@/components/shopper/section';
 import { updateNotificationPreferences } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import { notificationPreferencesKey, useNotificationPreferencesQuery } from '@/app/queries';
 import { useLocationCtx } from './shopper-shell';
+
+const QUIET_WINDOWS = [
+  { value: '1320-420', label: '22:00 até 07:00' },
+  { value: '1260-480', label: '21:00 até 08:00' },
+  { value: '0-420', label: '00:00 até 07:00' },
+];
+const DEFAULT_QUIET_WINDOW = QUIET_WINDOWS[0].value;
+const TIMEZONES = [
+  { value: 'America/Sao_Paulo', label: 'São Paulo' },
+  { value: 'America/Manaus', label: 'Manaus' },
+  { value: 'America/Recife', label: 'Recife' },
+  { value: 'UTC', label: 'UTC' },
+];
+
+function browserTimezone() {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return TIMEZONES.some((t) => t.value === tz) ? tz : 'America/Sao_Paulo';
+}
+
+function quietWindowValue(start?: number | null, end?: number | null) {
+  if (start == null || end == null) return DEFAULT_QUIET_WINDOW;
+  const value = `${start}-${end}`;
+  return QUIET_WINDOWS.some((w) => w.value === value) ? value : DEFAULT_QUIET_WINDOW;
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -53,6 +78,13 @@ export function SettingsPage() {
   const [push, setPush] = useState(false);
   const [price, setPrice] = useState(false);
   const [receipts, setReceipts] = useState(false);
+  const [email, setEmail] = useState(false);
+  const [mobilePush, setMobilePush] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const [quietWindow, setQuietWindow] = useState(DEFAULT_QUIET_WINDOW);
+  const [timezone, setTimezone] = useState(browserTimezone);
+  // O backend grava e-mail/push desligados sem e-mail confirmado ou celular cadastrado.
+  const [refused, setRefused] = useState({ email: false, push: false });
   const queryClient = useQueryClient();
   const prefsQuery = useNotificationPreferencesQuery(true);
   const prefsLoaded = prefsQuery.isFetched;
@@ -62,6 +94,14 @@ export function SettingsPage() {
     setPush(prefsQuery.data.inAppEnabled);
     setPrice(prefsQuery.data.priceDropsEnabled);
     setReceipts(prefsQuery.data.receiptOutcomesEnabled);
+    setEmail(prefsQuery.data.emailEnabled);
+    setMobilePush(prefsQuery.data.pushEnabled);
+    setQuiet(prefsQuery.data.quietHoursEnabled);
+    setQuietWindow(
+      quietWindowValue(prefsQuery.data.quietHoursStartMinute, prefsQuery.data.quietHoursEndMinute),
+    );
+    const savedTz = prefsQuery.data.quietHoursTimezone;
+    setTimezone(savedTz && TIMEZONES.some((t) => t.value === savedTz) ? savedTz : browserTimezone());
   }
 
   async function savePrefs() {
@@ -71,9 +111,24 @@ export function SettingsPage() {
         inAppEnabled: push,
         priceDropsEnabled: price,
         receiptOutcomesEnabled: receipts,
+        emailEnabled: email,
+        pushEnabled: mobilePush,
+        quietHoursEnabled: quiet,
+        quietHoursStartMinute: Number(quietWindow.split('-')[0]),
+        quietHoursEndMinute: Number(quietWindow.split('-')[1]),
+        quietHoursTimezone: timezone,
       });
       queryClient.setQueryData(notificationPreferencesKey(accessToken), saved);
-      toast.success('Configurações salvas');
+      const nextRefused = {
+        email: email && !saved.emailEnabled,
+        push: mobilePush && !saved.pushEnabled,
+      };
+      setRefused(nextRefused);
+      if (nextRefused.email || nextRefused.push) {
+        toast.warning('Configurações salvas, mas alguns canais continuam desligados');
+      } else {
+        toast.success('Configurações salvas');
+      }
     } catch {
       toast.error('Erro ao salvar configurações');
     }
@@ -153,6 +208,73 @@ export function SettingsPage() {
               className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
             />
           </Row>
+          <Row
+            label="E-mail"
+            desc={
+              refused.email
+                ? 'Confirme um e-mail para receber notificações por e-mail.'
+                : 'Avisos no e-mail confirmado da conta'
+            }
+            top
+          >
+            <Switch
+              aria-label="E-mail"
+              checked={email}
+              onCheckedChange={setEmail}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
+          </Row>
+          <Row
+            label="Push no celular"
+            desc={
+              refused.push
+                ? 'Entre no app Pricely no celular para cadastrar o aparelho.'
+                : 'Avisos no app Pricely do celular'
+            }
+            top
+          >
+            <Switch
+              aria-label="Push no celular"
+              checked={mobilePush}
+              onCheckedChange={setMobilePush}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
+          </Row>
+          <Row label="Horário silencioso" desc="Segura e-mail e push até o fim da janela" top>
+            <Switch
+              aria-label="Horário silencioso"
+              checked={quiet}
+              onCheckedChange={setQuiet}
+              className={!prefsLoaded ? 'pointer-events-none opacity-40' : ''}
+            />
+          </Row>
+          <div className="grid gap-2 pb-1 sm:grid-cols-2">
+            <Select value={quietWindow} onValueChange={setQuietWindow} disabled={!quiet}>
+              <SelectTrigger aria-label="Janela do horário silencioso">
+                <MoonStarIcon className="size-4" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {QUIET_WINDOWS.map((w) => (
+                  <SelectItem key={w.value} value={w.value}>
+                    {w.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={timezone} onValueChange={setTimezone} disabled={!quiet}>
+              <SelectTrigger aria-label="Fuso do horário silencioso">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TIMEZONES.map((t) => (
+                  <SelectItem key={t.value} value={t.value}>
+                    {t.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </Section>
       </div>
 
