@@ -54,6 +54,24 @@ describe('Public regions and pricing integration', () => {
       },
       establishment: {
         count: async () => 1,
+        findMany: async () => [
+          { id: 'est-1', unitName: 'Mercado Centro', neighborhood: 'Centro' },
+        ],
+      },
+      catalogProduct: {
+        findMany: async () => [
+          {
+            id: 'product-1',
+            name: 'Cafe torrado',
+            category: 'mercearia',
+            imageUrl: null,
+          },
+        ],
+      },
+      productVariant: {
+        findMany: async () => [
+          { id: 'variant-1', displayName: 'Cafe torrado 500g', imageUrl: null },
+        ],
       },
       cityInclusionRequest: {
         create: async ({ data }: { data: Record<string, unknown> }) => ({
@@ -95,6 +113,7 @@ describe('Public regions and pricing integration', () => {
               id: 'offer-1',
               catalogProductId: 'product-1',
               productVariantId: 'variant-1',
+              establishmentId: 'est-1',
               displayName: 'Cafe torrado 500g',
               packageLabel: '500 g',
               priceAmount: 15.9,

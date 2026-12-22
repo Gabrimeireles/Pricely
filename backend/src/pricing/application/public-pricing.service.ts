@@ -35,6 +35,8 @@ type PublicOfferQuery = {
 @Injectable()
 export class PublicPricingService {
   private static readonly searchCandidateLimit = 5_000;
+  // localeCompare com locale cria um Intl.Collator por chamada: ~40x mais lento ao ordenar milhares de grupos.
+  private static readonly ptBrCollator = new Intl.Collator('pt-BR');
   private readonly logger = new Logger(PublicPricingService.name);
 
   constructor(
@@ -104,7 +106,7 @@ export class PublicPricingService {
       }
     }
 
-    const offers = await this.prisma.productOffer.findMany({
+    const offerRows = await this.prisma.productOffer.findMany({
       where: {
         isActive: true,
         availabilityStatus: 'available',
@@ -135,13 +137,25 @@ export class PublicPricingService {
         },
         ...(textSearch?.where ?? {}),
       },
-      include: {
-        catalogProduct: true,
-        productVariant: true,
-        establishment: true,
+      // Só escalares: com include o Prisma monta 3 objetos por linha e trava em volume (#518).
+      select: {
+        id: true,
+        catalogProductId: true,
+        productVariantId: true,
+        establishmentId: true,
+        displayName: true,
+        packageLabel: true,
+        priceAmount: true,
+        basePriceAmount: true,
+        promotionalPriceAmount: true,
+        observedAt: true,
+        sourceReference: true,
+        sourceType: true,
+        confidenceLevel: true,
       },
       orderBy: [{ observedAt: 'desc' }, { priceAmount: 'asc' }],
     });
+    const offers = await this.attachOfferRelations(offerRows);
     const comparisonByVariant = this.buildComparisonByVariant(offers);
     const projectedOffers = offers.map((offer) =>
       this.projectRegionalOffer(
@@ -493,6 +507,46 @@ export class PublicPricingService {
     return response;
   }
 
+  private async attachOfferRelations<
+    T extends {
+      catalogProductId: string;
+      productVariantId: string;
+      establishmentId: string;
+    },
+  >(rows: T[]) {
+    const unique = (key: keyof T) => [
+      ...new Set(rows.map((row) => row[key] as string)),
+    ];
+    const [products, variants, establishments] = await Promise.all([
+      this.prisma.catalogProduct.findMany({
+        where: { id: { in: unique('catalogProductId') } },
+        select: { id: true, name: true, category: true, imageUrl: true },
+      }),
+      this.prisma.productVariant.findMany({
+        where: { id: { in: unique('productVariantId') } },
+        select: { id: true, displayName: true, imageUrl: true },
+      }),
+      this.prisma.establishment.findMany({
+        where: { id: { in: unique('establishmentId') } },
+        select: { id: true, unitName: true, neighborhood: true },
+      }),
+    ]);
+    const byId = <E extends { id: string }>(entries: E[]) =>
+      new Map(entries.map((entry) => [entry.id, entry]));
+    const productById = byId(products);
+    const variantById = byId(variants);
+    const establishmentById = byId(establishments);
+
+    return rows.flatMap((row) => {
+      const catalogProduct = productById.get(row.catalogProductId);
+      const productVariant = variantById.get(row.productVariantId);
+      const establishment = establishmentById.get(row.establishmentId);
+      return catalogProduct && productVariant && establishment
+        ? [{ ...row, catalogProduct, productVariant, establishment }]
+        : [];
+    });
+  }
+
   private buildComparisonByVariant(
     offers: Array<{
       productVariantId: string;
@@ -741,9 +795,9 @@ export class PublicPricingService {
         );
       }
 
-      return (left.variantName ?? left.productName).localeCompare(
+      return PublicPricingService.ptBrCollator.compare(
+        left.variantName ?? left.productName,
         right.variantName ?? right.productName,
-        'pt-BR',
       );
     });
   }
