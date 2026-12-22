@@ -2,8 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-import { HttpExceptionFilter } from '../../../src/common/errors/http-exception.filter';
-import { AppValidationPipe } from '../../../src/common/validation/validation.pipe';
+import { configureApp } from '../../../src/configure-app';
 import { PrismaService } from '../../../src/persistence/prisma.service';
 import {
   PrismaRegionalOfferRanking,
@@ -202,8 +201,7 @@ describe('Public regions and pricing integration', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new AppValidationPipe());
-    app.useGlobalFilters(new HttpExceptionFilter());
+    configureApp(app);
     await app.init();
   });
 

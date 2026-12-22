@@ -274,3 +274,35 @@ jobs:
           echo "Health check failed"
           cat /tmp/health.body || true
           exit 1
+
+  report-status:
+    name: Report deploy status
+    # Deploy quebrado passou 5 meses sem ninguém ver (#527): falha abre/comenta uma issue, sucesso fecha.
+    # Vale também para execução manual: um dispatch que conserta o deploy fecha a issue.
+    needs: [build-backend, build-web, deploy]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the deploy-quebrado issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+          SUCCEEDED: ${{ needs.deploy.result == 'success' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          issue="$(gh issue list --label deploy-quebrado --state open --json number -q '.[0].number // empty')"
+          if [ "$FAILED" = true ]; then
+            body="Deploy de homolog falhou em ${SHA::7}: $RUN_URL"
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh issue create --title "Deploy de homolog quebrado" --label deploy-quebrado --label infra --body "$body"
+            fi
+          elif [ "$SUCCEEDED" = true ] && [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Deploy voltou a funcionar em ${SHA::7}: $RUN_URL"
+          fi

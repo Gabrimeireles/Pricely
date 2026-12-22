@@ -3,8 +3,7 @@ import { Test } from '@nestjs/testing';
 import { type Queue } from 'bullmq';
 import request from 'supertest';
 
-import { HttpExceptionFilter } from '../../src/common/errors/http-exception.filter';
-import { AppValidationPipe } from '../../src/common/validation/validation.pipe';
+import { configureApp } from '../../src/configure-app';
 import { AuthModule } from '../../src/auth/auth.module';
 import { AdminModule } from '../../src/admin/admin.module';
 import {
@@ -1593,8 +1592,7 @@ export async function createUs1TestApp(): Promise<{
     .compile();
 
   const app = moduleRef.createNestApplication();
-  app.useGlobalPipes(new AppValidationPipe());
-  app.useGlobalFilters(new HttpExceptionFilter());
+  configureApp(app);
   await app.init();
 
   const receiptProcessor = moduleRef.get(ReceiptIngestionProcessor);
