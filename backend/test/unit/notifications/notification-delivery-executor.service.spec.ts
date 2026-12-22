@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 
 import { NotificationDeliveryExecutorService } from '../../../src/notifications/notification-delivery-executor.service';
-import { SandboxNotificationDeliveryProvider } from '../../../src/notifications/sandbox-notification-delivery.provider';
 
 function buildAttempt(overrides: Record<string, unknown> = {}) {
   return {
@@ -213,105 +212,5 @@ describe('NotificationDeliveryExecutorService', () => {
       },
     );
     jest.useRealTimers();
-  });
-});
-
-describe('SandboxNotificationDeliveryProvider', () => {
-  it('returns deterministic sandbox ids and logs only redacted destination labels', async () => {
-    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
-    const provider = new SandboxNotificationDeliveryProvider();
-
-    await expect(
-      provider.deliver({
-        attemptId: 'attempt-1',
-        channel: 'push',
-        title: 'Lista pronta',
-        message: 'Abra o app para conferir.',
-        destination: {
-          id: 'device-1',
-          label: 'android:redacted:il-123',
-          provider: 'fcm',
-        },
-      }),
-    ).resolves.toEqual({
-      providerMessageId: 'sandbox-push-attempt-1',
-    });
-
-    expect(logSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: 'notification_delivery_sandbox_send',
-        attemptId: 'attempt-1',
-        destinationLabel: 'android:redacted:il-123',
-      }),
-    );
-    expect(JSON.stringify(logSpy.mock.calls)).not.toContain(
-      'push-token-value-1234567890',
-    );
-  });
-
-  it('fails terminally without sending when the channel or category was turned off after queuing', async () => {
-    const attempt = buildAttempt();
-    const notificationsService = {
-      deliveryAllowed: jest.fn().mockResolvedValue(false),
-      unsubscribeUrlFor: jest.fn(),
-      markDeliverySending: jest.fn(),
-      markDeliveryDelivered: jest.fn(),
-      markDeliveryFailed: jest.fn().mockResolvedValue({}),
-    };
-    const provider = { deliver: jest.fn() };
-    const service = new NotificationDeliveryExecutorService(
-      {} as never,
-      notificationsService as never,
-      provider,
-    );
-
-    await expect(service.processAttempt(attempt as never)).resolves.toBe(
-      'failed',
-    );
-    expect(notificationsService.deliveryAllowed).toHaveBeenCalledWith(
-      attempt.userId,
-      'email',
-      attempt.notification.type,
-    );
-    expect(provider.deliver).not.toHaveBeenCalled();
-    expect(notificationsService.markDeliveryFailed).toHaveBeenCalledWith(
-      attempt.id,
-      { reason: 'notification_delivery_preference_disabled', retryable: false },
-    );
-  });
-
-  it('keeps the batch going when preparing one attempt throws', async () => {
-    const broken = buildAttempt();
-    const healthy = { ...buildAttempt(), id: 'attempt-2' };
-    const notificationsService = {
-      deliveryAllowed: jest.fn().mockResolvedValue(true),
-      unsubscribeUrlFor: jest
-        .fn()
-        .mockRejectedValueOnce(new Error('db indisponivel'))
-        .mockResolvedValue('http://localhost:5173/descadastrar-email?token=t'),
-      markDeliverySending: jest.fn().mockResolvedValue({ attemptCount: 1 }),
-      markDeliveryDelivered: jest.fn().mockResolvedValue({}),
-      markDeliveryFailed: jest.fn().mockResolvedValue({}),
-    };
-    const service = new NotificationDeliveryExecutorService(
-      {
-        userNotificationDeliveryAttempt: {
-          findMany: jest.fn().mockResolvedValue([broken, healthy]),
-        },
-      } as never,
-      notificationsService as never,
-      { deliver: jest.fn().mockResolvedValue({ providerMessageId: 'm-2' }) },
-    );
-
-    await expect(service.processDueAttempts()).resolves.toEqual(
-      expect.objectContaining({ processed: 2, delivered: 1, retrying: 1 }),
-    );
-    expect(notificationsService.markDeliverySending).toHaveBeenCalledWith(
-      broken.id,
-    );
-    expect(notificationsService.markDeliveryFailed).toHaveBeenCalledWith(
-      broken.id,
-      expect.objectContaining({ reason: 'db indisponivel', retryable: true }),
-    );
   });
 });

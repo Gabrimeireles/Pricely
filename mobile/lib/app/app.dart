@@ -18,6 +18,7 @@ class PricelyApp extends StatefulWidget {
 
 class _PricelyAppState extends State<PricelyApp> {
   late final Future<AppServices> _servicesFuture;
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -25,6 +26,19 @@ class _PricelyAppState extends State<PricelyApp> {
     _servicesFuture = widget.services != null
         ? Future.value(widget.services)
         : AppServices.createDefault();
+    _servicesFuture.then(
+      (services) => services.pushNotificationController?.start(
+        onOpenRoute: (route) => _navigatorKey.currentState?.pushNamed(route),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _servicesFuture.then(
+      (services) => services.pushNotificationController?.dispose(),
+    );
+    super.dispose();
   }
 
   @override
@@ -52,6 +66,7 @@ class _PricelyAppState extends State<PricelyApp> {
           builder: (context, _) => AppScope(
             services: services,
             child: MaterialApp(
+              navigatorKey: _navigatorKey,
               title: 'Pricely',
               theme: _buildTheme(Brightness.light),
               darkTheme: _buildTheme(Brightness.dark),
@@ -118,8 +133,7 @@ class _PricelyAppState extends State<PricelyApp> {
         elevation: 0,
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor:
-            isDark ? const Color(0xFF17211D) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF17211D) : Colors.white,
         indicatorColor:
             isDark ? const Color(0xFF004F49) : const Color(0xFFE0F3EF),
         labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>(

@@ -1,4 +1,4 @@
-package com.example.pricely_mobile
+package dev.grmeireles.pricely
 
 import io.flutter.embedding.android.FlutterActivity
 

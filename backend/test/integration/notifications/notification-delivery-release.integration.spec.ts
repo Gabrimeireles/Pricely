@@ -1,6 +1,9 @@
 import { NotificationDeliveryExecutorService } from '../../../src/notifications/notification-delivery-executor.service';
 import { NotificationsService } from '../../../src/notifications/notifications.service';
-import { SandboxNotificationDeliveryProvider } from '../../../src/notifications/sandbox-notification-delivery.provider';
+import { ChannelNotificationDeliveryProvider } from '../../../src/notifications/channel-notification-delivery.provider';
+import { LogEmailSender } from '../../../src/notifications/email/log-email-sender';
+import { LogPushSender } from '../../../src/notifications/push/log-push-sender';
+import { encryptPushToken } from '../../../src/notifications/push/push-token-cipher';
 
 type AttemptStatus =
   | 'queued'
@@ -77,6 +80,7 @@ interface StoredPushDevice {
   provider: string;
   deviceTokenHash: string;
   deviceTokenTail: string;
+  deviceTokenCiphertext: string;
   isActive: boolean;
   lastSeenAt: Date;
   createdAt: Date;
@@ -162,7 +166,8 @@ class NotificationReleasePrismaMock {
         this.pushDevices.filter(
           (device) =>
             device.userId === where.userId &&
-            (where.isActive === undefined || device.isActive === where.isActive),
+            (where.isActive === undefined ||
+              device.isActive === where.isActive),
         ).length,
       ),
     ),
@@ -240,7 +245,7 @@ class NotificationReleasePrismaMock {
         attemptCount:
           typeof data.attemptCount?.increment === 'number'
             ? attempt.attemptCount + data.attemptCount.increment
-            : data.attemptCount ?? attempt.attemptCount,
+            : (data.attemptCount ?? attempt.attemptCount),
         updatedAt: new Date(),
       });
       return Promise.resolve({ ...attempt });
@@ -270,6 +275,7 @@ class NotificationReleasePrismaMock {
       provider: 'sandbox-push',
       deviceTokenHash: 'device-token-hash',
       deviceTokenTail: 'token-tail-123456',
+      deviceTokenCiphertext: encryptPushToken('fcm-token-tail-123456'),
       isActive: true,
       lastSeenAt: new Date('2026-06-26T08:00:00.000Z'),
       createdAt: new Date('2026-06-26T07:00:00.000Z'),
@@ -333,13 +339,14 @@ describe('notification delivery release coverage', () => {
   // Links de descadastro são HMAC do id do destino com este segredo.
   beforeAll(() => {
     process.env.EMAIL_LINK_SECRET = 'test-email-link-secret';
+    process.env.PUSH_TOKEN_SECRET = 'test-push-token-secret';
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('covers sandbox email and push delivery attempts through delivered state', async () => {
+  it('covers email and push delivery attempts through delivered state with log-only senders', async () => {
     const prisma = new NotificationReleasePrismaMock();
     prisma.addVerifiedEmail('user-1');
     prisma.addActivePushDevice('user-1');
@@ -348,7 +355,11 @@ describe('notification delivery release coverage', () => {
     const executor = new NotificationDeliveryExecutorService(
       prisma as never,
       notifications,
-      new SandboxNotificationDeliveryProvider(),
+      new ChannelNotificationDeliveryProvider(
+        new LogPushSender(),
+        new LogEmailSender(),
+        notifications,
+      ),
     );
 
     await createReleaseNotification(notifications);
@@ -365,12 +376,12 @@ describe('notification delivery release coverage', () => {
         expect.objectContaining({
           channel: 'email',
           status: 'delivered',
-          providerMessageId: 'sandbox-email-attempt-1',
+          providerMessageId: 'log-only',
         }),
         expect.objectContaining({
           channel: 'push',
           status: 'delivered',
-          providerMessageId: 'sandbox-push-attempt-2',
+          providerMessageId: 'log-only',
         }),
       ]),
     );
@@ -392,7 +403,11 @@ describe('notification delivery release coverage', () => {
     const executor = new NotificationDeliveryExecutorService(
       prisma as never,
       notifications,
-      new SandboxNotificationDeliveryProvider(),
+      new ChannelNotificationDeliveryProvider(
+        new LogPushSender(),
+        new LogEmailSender(),
+        notifications,
+      ),
     );
 
     await createReleaseNotification(notifications);

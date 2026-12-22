@@ -57,6 +57,8 @@ INCIDENT_WEBHOOK_TIMEOUT_MS=5000
 RESEND_API_KEY=re_...
 EMAIL_FROM=Pricely <avisos@seu-dominio>
 EMAIL_LINK_SECRET=...
+FCM_SERVICE_ACCOUNT_JSON={"project_id":"...","client_email":"...","private_key":"..."}
+PUSH_TOKEN_SECRET=...
 ```
 
 E-mail: without `RESEND_API_KEY` the backend sends nothing and logs each e-mail
@@ -68,6 +70,12 @@ the backend refuses to start without it. `EMAIL_LINK_SECRET` signs the
 unsubscribe links; when absent `JWT_ACCESS_SECRET` is used, and changing either
 invalidates links already sent until the next e-mail rewrites them. Links point
 at `WEB_APP_URL`.
+
+Push: `FCM_SERVICE_ACCOUNT_JSON` is the Firebase service account key (one line of
+JSON) with permission to send messages. Without it push behaves like e-mail without
+`RESEND_API_KEY`: logged only, and a failure in production. Device ids are stored
+encrypted with `PUSH_TOKEN_SECRET` (or `JWT_ACCESS_SECRET`); changing it leaves devices
+without a target until the app opens again and re-registers.
 
 Do not put CPF, receipt personal data, or local developer-only secrets in this file.
 

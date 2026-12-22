@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../core/networking/http_api_client.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/local_cache_service.dart';
@@ -6,6 +8,8 @@ import '../features/auth/application/auth_controller.dart';
 import '../features/discovery/application/market_discovery_controller.dart';
 import '../features/location/application/mobile_location_controller.dart';
 import '../features/location/data/geolocator_mobile_location_service.dart';
+import '../features/notifications/application/push_notification_controller.dart';
+import '../features/notifications/data/firebase_push_messaging_client.dart';
 import '../features/optimization/application/optimization_controller.dart';
 import '../features/optimization/data/demo_grocery_workflow_gateway.dart';
 import '../features/privacy/application/monetary_privacy_controller.dart';
@@ -68,6 +72,9 @@ class AppServices {
   late final ReceiptFlowController receiptFlowController;
   late final OptimizationController optimizationController;
 
+  /// Nulo quando o build não traz a configuração do Firebase.
+  PushNotificationController? pushNotificationController;
+
   factory AppServices({
     required KeyValueStore keyValueStore,
     HttpApiClient? apiClient,
@@ -88,6 +95,15 @@ class AppServices {
     final keyValueStore = await SharedPreferencesKeyValueStore.create();
     final services = AppServices(keyValueStore: keyValueStore);
     await services.initialize();
+    final pushClient = await FirebasePushMessagingClient.fromEnvironment();
+    if (pushClient != null) {
+      services.pushNotificationController = PushNotificationController(
+        authController: services.authController,
+        backendGateway: services.backendGateway,
+        client: pushClient,
+        platform: Platform.isIOS ? 'ios' : 'android',
+      );
+    }
     return services;
   }
 

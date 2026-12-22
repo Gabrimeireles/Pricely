@@ -16,6 +16,10 @@ export interface NotificationDeliveryRequest {
     to: string;
     unsubscribeUrl: string;
   };
+  // Só no canal push: o token decifrado do aparelho.
+  push?: {
+    token: string;
+  };
 }
 
 export interface NotificationDeliveryResult {

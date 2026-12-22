@@ -10,7 +10,9 @@ import { NotificationDeliveryExecutorService } from './notification-delivery-exe
 import { NOTIFICATION_DELIVERY_PROVIDER } from './notification-delivery.provider';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
-import { SandboxNotificationDeliveryProvider } from './sandbox-notification-delivery.provider';
+import { FcmPushSender, type FcmServiceAccount } from './push/fcm-push-sender';
+import { LogPushSender } from './push/log-push-sender';
+import { PUSH_SENDER, type PushSender } from './push/push-sender';
 
 function createEmailSender(): EmailSender {
   const apiKey = process.env.RESEND_API_KEY;
@@ -34,6 +36,32 @@ function createEmailSender(): EmailSender {
   });
 }
 
+function createPushSender(): PushSender {
+  const raw = process.env.FCM_SERVICE_ACCOUNT_JSON;
+  if (!raw) {
+    new Logger('PushSender').warn({
+      event: 'push_provider_disabled',
+      reason: 'FCM_SERVICE_ACCOUNT_JSON ausente',
+    });
+    return new LogPushSender();
+  }
+  const account = JSON.parse(raw) as Partial<FcmServiceAccount>;
+  if (!account.project_id || !account.client_email || !account.private_key) {
+    throw new Error(
+      'FCM_SERVICE_ACCOUNT_JSON precisa de project_id, client_email e private_key',
+    );
+  }
+  return new FcmPushSender({
+    serviceAccount: {
+      project_id: account.project_id,
+      client_email: account.client_email,
+      private_key: account.private_key,
+    },
+    apiUrl: process.env.FCM_API_URL,
+    tokenUrl: process.env.FCM_TOKEN_URL,
+  });
+}
+
 @Global()
 @Module({
   imports: [PrismaModule],
@@ -42,9 +70,9 @@ function createEmailSender(): EmailSender {
     NotificationsService,
     NotificationDeliveryExecutorService,
     NotificationDeliverySchedulerService,
-    SandboxNotificationDeliveryProvider,
     ChannelNotificationDeliveryProvider,
     { provide: EMAIL_SENDER, useFactory: createEmailSender },
+    { provide: PUSH_SENDER, useFactory: createPushSender },
     {
       provide: NOTIFICATION_DELIVERY_PROVIDER,
       useExisting: ChannelNotificationDeliveryProvider,
