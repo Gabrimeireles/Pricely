@@ -5,12 +5,6 @@ on:
   pull_request:
     branches:
       - master
-      - homolog
-      - phase/**
-  push:
-    branches:
-      - homolog
-      - phase/**
 
 permissions:
   contents: read

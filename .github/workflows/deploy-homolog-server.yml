@@ -278,8 +278,9 @@ jobs:
   report-status:
     name: Report deploy status
     # Deploy quebrado passou 5 meses sem ninguém ver (#527): falha abre/comenta uma issue, sucesso fecha.
+    # Vale também para execução manual: um dispatch que conserta o deploy fecha a issue.
     needs: [build-backend, build-web, deploy]
-    if: ${{ always() && github.event_name == 'push' }}
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     permissions:
       issues: write
