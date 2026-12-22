@@ -803,7 +803,7 @@ function AuthCard({
                 Termos de Uso
               </Link>{' '}
               e{' '}
-              <Link className="text-primary" to="/">
+              <Link className="text-primary" to="/privacidade">
                 Politica de Privacidade
               </Link>
               .

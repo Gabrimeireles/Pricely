@@ -251,6 +251,14 @@ export const appRoutes: RouteObject[] = [
     },
   },
   {
+    path: '/privacidade',
+    errorElement: <RouteErrorPage />,
+    lazy: async () => {
+      const { PrivacyPage } = await import('@/public/privacy-page');
+      return { Component: PrivacyPage };
+    },
+  },
+  {
     path: '/criar-conta',
     errorElement: <RouteErrorPage />,
     lazy: async () => {
