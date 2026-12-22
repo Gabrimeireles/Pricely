@@ -1,9 +1,6 @@
 name: Release Readiness
 
 on:
-  push:
-    branches:
-      - homolog
   workflow_dispatch:
     inputs:
       run_android_build:
