@@ -28,6 +28,10 @@ import { StoresModule } from '../../src/stores/stores.module';
 import { ShoppingListRepository } from '../../src/lists/infrastructure/shopping-list.repository';
 import { StoreOfferRepository } from '../../src/stores/infrastructure/store-offer.repository';
 import { PrismaService } from '../../src/persistence/prisma.service';
+import {
+  PrismaRegionalOfferRanking,
+  REGIONAL_OFFER_RANKING,
+} from '../../src/pricing/application/regional-offer-ranking';
 
 type StoredUser = {
   id: string;
@@ -577,7 +581,8 @@ class PrismaUserAccountMock {
       for (const [id, session] of this.userSessions.entries()) {
         if (
           session.refreshTokenHash === where.refreshTokenHash &&
-          (where.revokedAt === undefined || session.revokedAt === where.revokedAt)
+          (where.revokedAt === undefined ||
+            session.revokedAt === where.revokedAt)
         ) {
           this.userSessions.set(id, {
             ...session,
@@ -958,6 +963,11 @@ class PrismaUserAccountMock {
       ).length,
     findMany: async ({ where }: { where?: any }) => {
       let offers = [...this.productOffers];
+
+      if (where?.id?.in) {
+        const ids = new Set<string>(where.id.in);
+        offers = offers.filter((entry) => ids.has(entry.id));
+      }
 
       if (where?.catalogProductId) {
         offers = offers.filter(
@@ -1573,6 +1583,13 @@ export async function createUs1TestApp(): Promise<{
     .useValue(storeOfferRepository)
     .overrideProvider(PrismaService)
     .useValue(userAccountMock)
+    // Prisma falso não executa SQL: usa a implementação portátil do ranking.
+    .overrideProvider(REGIONAL_OFFER_RANKING)
+    .useFactory({
+      factory: (prisma: PrismaService) =>
+        new PrismaRegionalOfferRanking(prisma),
+      inject: [PrismaService],
+    })
     .compile();
 
   const app = moduleRef.createNestApplication();

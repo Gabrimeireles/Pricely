@@ -102,6 +102,8 @@ jobs:
           node ../scripts/check-eslint-suppressions.mjs FETCH_HEAD eslint-suppressions.json
       - name: Test backend
         run: npm run test
+      - name: Test backend against PostgreSQL
+        run: npm run test:db
 
   web:
     runs-on: ubuntu-latest

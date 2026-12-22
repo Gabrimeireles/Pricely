@@ -5,6 +5,10 @@ import request from 'supertest';
 import { HttpExceptionFilter } from '../../../src/common/errors/http-exception.filter';
 import { AppValidationPipe } from '../../../src/common/validation/validation.pipe';
 import { PrismaService } from '../../../src/persistence/prisma.service';
+import {
+  PrismaRegionalOfferRanking,
+  REGIONAL_OFFER_RANKING,
+} from '../../../src/pricing/application/regional-offer-ranking';
 import { PricingModule } from '../../../src/pricing/pricing.module';
 import { RegionsModule } from '../../../src/regions/regions.module';
 
@@ -188,6 +192,13 @@ describe('Public regions and pricing integration', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prismaMock)
+      // Prisma falso não executa SQL: usa a implementação portátil do ranking.
+      .overrideProvider(REGIONAL_OFFER_RANKING)
+      .useFactory({
+        factory: (prisma: PrismaService) =>
+          new PrismaRegionalOfferRanking(prisma),
+        inject: [PrismaService],
+      })
       .compile();
 
     app = moduleRef.createNestApplication();
