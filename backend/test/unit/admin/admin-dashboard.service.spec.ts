@@ -445,6 +445,286 @@ describe('AdminDashboardService', () => {
     expect(logSpy).toHaveBeenCalledWith('Admin updated region region-1');
   });
 
+  it('projects notification delivery diagnostics with redacted provider data and delegates admin actions', async () => {
+    const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const deliveryAttempt = {
+      id: 'attempt-1',
+      notificationId: 'notification-1',
+      userId: 'user-1',
+      channel: 'email',
+      status: 'failed',
+      attemptCount: 1,
+      maxAttempts: 3,
+      providerMessageId: 'provider-message-secret-1234567890',
+      lastFailureReason:
+        'provider rejected cliente@pricely.local token abcdefghijklmnopqrstuvwxyz url https://provider.example/error',
+      terminalFailureReason: null,
+      nextAttemptAt: null,
+      lastAttemptAt: new Date('2026-06-26T10:00:00Z'),
+      deliveredAt: null,
+      createdAt: new Date('2026-06-26T09:00:00Z'),
+      updatedAt: new Date('2026-06-26T10:01:00Z'),
+      user: {
+        id: 'user-1',
+        displayName: 'Cliente 1',
+        email: 'cliente@pricely.local',
+      },
+      notification: {
+        id: 'notification-1',
+        type: 'price_drop',
+        title: 'Preco menor',
+        resourceType: 'product_offer',
+        resourceId: 'offer-1',
+        createdAt: new Date('2026-06-26T08:59:00Z'),
+      },
+      emailDestination: {
+        id: 'destination-1',
+        email: 'cliente@pricely.local',
+        status: 'verified',
+      },
+      pushDevice: null,
+    };
+    const prisma = {
+      userNotificationDeliveryAttempt: {
+        findMany: jest.fn().mockResolvedValue([deliveryAttempt]),
+      },
+    };
+    const notificationsService = {
+      retryDeliveryAttempt: jest.fn().mockResolvedValue(null),
+      cancelDeliveryAttempt: jest.fn().mockResolvedValue(null),
+    };
+    const service = new AdminDashboardService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      notificationsService as never,
+    );
+
+    await expect(service.listNotificationDeliveries()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'attempt-1',
+        status: 'failed',
+        providerMessage: 'redacted:567890',
+        lastFailureReason:
+          'provider rejected [email] token [token] url [url]',
+        canRetry: true,
+        canCancel: false,
+        owner: {
+          id: 'user-1',
+          displayName: 'Cliente 1',
+          email: 'cl***@pricely.local',
+        },
+        destination: {
+          kind: 'email',
+          id: 'destination-1',
+          label: 'cl***@pricely.local',
+          status: 'verified',
+        },
+      }),
+    ]);
+
+    await service.retryNotificationDelivery('attempt-1');
+    await service.cancelNotificationDelivery('attempt-1', 'admin cancel');
+
+    expect(notificationsService.retryDeliveryAttempt).toHaveBeenCalledWith(
+      'attempt-1',
+    );
+    expect(notificationsService.cancelDeliveryAttempt).toHaveBeenCalledWith(
+      'attempt-1',
+      'admin cancel',
+    );
+    expect(logSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Admin notification delivery diagnostics'),
+    );
+  });
+
+  it('projects push notification delivery diagnostics without raw provider tokens', async () => {
+    const deliveryAttempt = {
+      id: 'attempt-push-1',
+      notificationId: 'notification-1',
+      userId: 'user-1',
+      channel: 'push',
+      status: 'retrying',
+      attemptCount: 2,
+      maxAttempts: 4,
+      providerMessageId: 'projects/pricely/messages/0:push-secret-token-tail',
+      lastFailureReason:
+        'push token abcdefghijklmnopqrstuvwxyz for cliente@pricely.local returned https://fcm.example/error',
+      terminalFailureReason: null,
+      nextAttemptAt: new Date('2026-06-26T11:00:00Z'),
+      lastAttemptAt: new Date('2026-06-26T10:00:00Z'),
+      deliveredAt: null,
+      createdAt: new Date('2026-06-26T09:00:00Z'),
+      updatedAt: new Date('2026-06-26T10:01:00Z'),
+      user: {
+        id: 'user-1',
+        displayName: 'Cliente 1',
+        email: 'cliente@pricely.local',
+      },
+      notification: {
+        id: 'notification-1',
+        type: 'optimization_ready',
+        title: 'Lista pronta',
+        resourceType: 'optimization_run',
+        resourceId: 'run-1',
+        createdAt: new Date('2026-06-26T08:59:00Z'),
+      },
+      emailDestination: null,
+      pushDevice: {
+        id: 'device-1',
+        platform: 'android',
+        provider: 'fcm',
+        deviceTokenTail: 'token-tail-123',
+        isActive: true,
+      },
+    };
+    const prisma = {
+      userNotificationDeliveryAttempt: {
+        findMany: jest.fn().mockResolvedValue([deliveryAttempt]),
+      },
+    };
+    const service = new AdminDashboardService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.listNotificationDeliveries()).resolves.toEqual([
+      expect.objectContaining({
+        id: 'attempt-push-1',
+        channel: 'push',
+        status: 'retrying',
+        providerMessage: 'redacted:n-tail',
+        lastFailureReason: 'push token [token] for [email] returned [url]',
+        canRetry: true,
+        canCancel: true,
+        destination: {
+          kind: 'push',
+          id: 'device-1',
+          label: 'android redacted:il-123',
+          status: 'active',
+          provider: 'fcm',
+        },
+      }),
+    ]);
+
+    const [projected] = await service.listNotificationDeliveries();
+    expect(JSON.stringify(projected)).not.toContain(
+      'abcdefghijklmnopqrstuvwxyz',
+    );
+    expect(JSON.stringify(projected)).not.toContain('cliente@pricely.local');
+    expect(JSON.stringify(projected)).not.toContain('https://fcm.example');
+  });
+
+  it('filters notification delivery diagnostics by channel, status, type, destination, search, and retryability', async () => {
+    const matchingAttempt = {
+      id: 'attempt-push-1',
+      notificationId: 'notification-1',
+      userId: 'user-1',
+      channel: 'push',
+      status: 'retrying',
+      attemptCount: 2,
+      maxAttempts: 4,
+      providerMessageId: null,
+      lastFailureReason: 'temporary provider error',
+      terminalFailureReason: null,
+      nextAttemptAt: new Date('2026-06-26T11:00:00Z'),
+      lastAttemptAt: new Date('2026-06-26T10:00:00Z'),
+      deliveredAt: null,
+      createdAt: new Date('2026-06-26T09:00:00Z'),
+      updatedAt: new Date('2026-06-26T10:01:00Z'),
+      user: {
+        id: 'user-1',
+        displayName: 'Cliente Push',
+        email: 'cliente@pricely.local',
+      },
+      notification: {
+        id: 'notification-1',
+        type: 'optimization_ready',
+        title: 'Lista pronta',
+        resourceType: 'optimization_run',
+        resourceId: 'run-1',
+        createdAt: new Date('2026-06-26T08:59:00Z'),
+      },
+      emailDestination: null,
+      pushDevice: {
+        id: 'device-1',
+        platform: 'android',
+        provider: 'fcm',
+        deviceTokenTail: 'token-tail-123',
+        isActive: true,
+      },
+    };
+    const filteredOutAttempt = {
+      ...matchingAttempt,
+      id: 'attempt-push-2',
+      attemptCount: 4,
+      notification: {
+        ...matchingAttempt.notification,
+        title: 'Outro evento',
+      },
+    };
+    const prisma = {
+      userNotificationDeliveryAttempt: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([matchingAttempt, filteredOutAttempt]),
+      },
+    };
+    const service = new AdminDashboardService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.listNotificationDeliveries({
+        channel: 'push',
+        status: 'retrying',
+        notificationType: 'optimization_ready',
+        retryability: 'retryable',
+        destination: 'android',
+        search: 'lista',
+      }),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        id: 'attempt-push-1',
+        canRetry: true,
+        destination: expect.objectContaining({
+          label: 'android redacted:il-123',
+        }),
+      }),
+    ]);
+
+    expect(prisma.userNotificationDeliveryAttempt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          channel: 'push',
+          status: 'retrying',
+          notification: { type: 'optimization_ready' },
+        },
+        take: 250,
+      }),
+    );
+  });
+
   it('projects receipt line extraction, maker action, and price comparison for admin review', async () => {
     const logSpy = jest.spyOn(Logger.prototype, 'log').mockImplementation();
     const prisma = {

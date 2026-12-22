@@ -619,12 +619,60 @@ sensitive monetary values across web surfaces.
 - [X] T260 Complete mobile parity validation for auth, city, lists, optimization evidence, receipts, and monetary privacy before production promotion
 - [X] T261 Execute a restore drill and migration rollback rehearsal on an isolated production-like database
 
+## Phase 35: Notification Delivery and Default-Branch Validation
+
+**Purpose**: Keep the in-app notification center as the canonical record while adding
+safe release validation on the default branch and preparing real outbound delivery
+channels without enabling provider sends prematurely.
+
+- [X] T262 Add `master` validation triggers for CI and Release Readiness while keeping Deploy Homolog Server scoped to `homolog` or manual dispatch in `.github/workflows/`
+- [X] T263 Document the Phase 35 email, push, quiet-hours, retry, and release-validation plan in `docs/product/notification-center.md`
+- [X] T264 Add notification delivery persistence for channel attempts, provider message ids, retry state, and terminal failure reasons in `backend/prisma/` and `backend/src/notifications/`
+- [X] T265 Add user email destination verification, unsubscribe/category mapping, and email delivery queue integration in `backend/src/notifications/` and `backend/src/users/`
+- [X] T266 Add mobile push device registration, token refresh/revocation, and authenticated device listing in `backend/src/notifications/` and `mobile/lib/features/`
+- [X] T267 Add quiet-hour preferences with timezone-aware deferral for non-critical notifications in `backend/src/notifications/`, `web/src/components/design-system/`, and `mobile/lib/features/`
+- [X] T268 Add admin notification delivery diagnostics, retry/cancel controls, and provider-error redaction in `web/src/dashboard/` and `backend/src/admin/`
+- [X] T269 Add backend, web, and mobile coverage for delivery preferences, quiet-hour deferral, device registration, retry policy, and redacted admin diagnostics in `backend/test/`, `web/src/`, and `mobile/test/`
+
 **Homolog validation note (2026-06-15)**: Web/admin/backend MVP smoke passed on
 `https://pricely.grmeireles.dev` after deploying `homolog` commit `ed82c6a`.
 Validated public bundle load, customer login, receipt submission with
 `waiting_manual_release`, admin dashboard, admin queue, receipt audit, manual
 processing release, and backend coverage-preview API. Mobile receipt scanning,
 manual-location fallback, and dark-mode parity were completed in Phase 32.
+
+**Phase 35 completion note (2026-06-26)**: Notification delivery and
+default-branch validation were completed on `homolog` commit
+`11400cb1a4e39c31bc8f48389bd77fd282ddb8de`. PR #456 closed T269 with backend,
+web, and mobile coverage for delivery preferences, quiet-hour deferral, push
+device registration, retry/cancel policy, and redacted admin diagnostics. CI,
+Release Readiness, and Deploy Homolog Server passed after merge.
+
+**Recommended next phase**: Phase 36 should harden provider-gated outbound
+delivery with sandbox provider adapters, worker observability, admin filtering
+for delivery diagnostics, and release/rollback checklist entries before broad
+external sends are enabled.
+
+---
+
+## Phase 36: Provider-Gated Notification Delivery Hardening
+
+**Purpose**: Keep notification delivery disabled for broad external sends until
+provider adapters, worker observability, admin triage, and rollback controls are
+validated with sandbox behavior.
+
+- [X] T270 Add provider-neutral notification delivery contracts, sandbox email/push adapters, and backend coverage for provider-gated execution in `backend/src/notifications/` and `backend/test/unit/notifications/`
+- [X] T271 Add a notification delivery worker or scheduler with bounded batch size, structured logs, and safe disable flags in `backend/src/jobs/` and `backend/src/notifications/`
+- [X] T272 Add admin delivery filters/search for channel, status, destination, notification type, and retryability in `backend/src/admin/` and `web/src/dashboard/`
+- [X] T273 Add release and rollback checklist entries for provider credentials, unsubscribe safety, quiet-hour policy, sandbox smoke, and incident response in `docs/release/`
+- [X] T274 Add end-to-end release coverage for sandbox delivery attempts, deferred quiet-hour attempts, retryable provider failure, and terminal provider failure across backend/web/mobile where applicable
+
+**Phase 36 completion note (2026-06-27)**: Provider-gated notification delivery
+hardening was completed on `homolog` commit
+`22910d3b82cc7a1f9f8ba8748ba6427f7239c6af`. PR #470 closed T274 with Release
+Readiness coverage for sandbox delivery success, quiet-hour deferral, retryable
+provider failure, and terminal provider failure. CI, Release Readiness, and
+Deploy Homolog Server passed after merge.
 
 ---
 

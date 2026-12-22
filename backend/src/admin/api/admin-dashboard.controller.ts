@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -409,6 +410,59 @@ class CancelProcessingJobDto {
   reason?: string;
 }
 
+class CancelNotificationDeliveryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
+class ListNotificationDeliveriesQueryDto {
+  @IsOptional()
+  @IsIn(['email', 'push'])
+  channel?: 'email' | 'push';
+
+  @IsOptional()
+  @IsIn(['all', 'queued', 'sending', 'retrying', 'delivered', 'failed', 'cancelled'])
+  status?:
+    | 'all'
+    | 'queued'
+    | 'sending'
+    | 'retrying'
+    | 'delivered'
+    | 'failed'
+    | 'cancelled';
+
+  @IsOptional()
+  @IsIn([
+    'all',
+    'price_drop',
+    'receipt_outcome',
+    'optimization_ready',
+    'optimization_failed',
+  ])
+  notificationType?:
+    | 'all'
+    | 'price_drop'
+    | 'receipt_outcome'
+    | 'optimization_ready'
+    | 'optimization_failed';
+
+  @IsOptional()
+  @IsIn(['all', 'retryable', 'not_retryable'])
+  retryability?: 'all' | 'retryable' | 'not_retryable';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  destination?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+}
+
 class ConvertMissingProductRequestDto {
   @IsOptional()
   @IsString()
@@ -545,6 +599,36 @@ export class AdminDashboardController {
   @Get('queue-health')
   async queueHealth() {
     return this.adminDashboardService.getQueueHealth();
+  }
+
+  @Get('notification-deliveries')
+  async listNotificationDeliveries(
+    @Query() query: ListNotificationDeliveriesQueryDto,
+  ) {
+    return this.adminDashboardService.listNotificationDeliveries({
+      channel: query.channel,
+      status: query.status ?? 'all',
+      notificationType: query.notificationType ?? 'all',
+      retryability: query.retryability ?? 'all',
+      destination: query.destination,
+      search: query.search,
+    });
+  }
+
+  @Post('notification-deliveries/:id/retry')
+  retryNotificationDelivery(@Param('id') id: string) {
+    return this.adminDashboardService.retryNotificationDelivery(id);
+  }
+
+  @Post('notification-deliveries/:id/cancel')
+  cancelNotificationDelivery(
+    @Param('id') id: string,
+    @Body() body: CancelNotificationDeliveryDto,
+  ) {
+    return this.adminDashboardService.cancelNotificationDelivery(
+      id,
+      body.reason,
+    );
   }
 
   @Get('shopping-lists')

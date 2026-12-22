@@ -111,6 +111,101 @@ class PricelyBackendGateway {
     return LocationCoveragePreviewSummary.fromJson(response);
   }
 
+  Future<List<PushDeviceSummary>> fetchPushDevices(String accessToken) async {
+    final response = await _apiClient.get<List<dynamic>>(
+      '/notification-push-devices',
+      accessToken: accessToken,
+    );
+    return response
+        .map(
+          (entry) => PushDeviceSummary.fromJson(entry as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<PushDeviceSummary> registerPushDevice({
+    required String accessToken,
+    required String platform,
+    required String deviceToken,
+    String provider = 'fcm',
+    String? appVersion,
+    String? locale,
+    String? timezone,
+  }) async {
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '/notification-push-devices',
+      accessToken: accessToken,
+      body: <String, dynamic>{
+        'platform': platform,
+        'deviceToken': deviceToken,
+        'provider': provider,
+        if (appVersion != null) 'appVersion': appVersion,
+        if (locale != null) 'locale': locale,
+        if (timezone != null) 'timezone': timezone,
+      },
+    );
+    return PushDeviceSummary.fromJson(response);
+  }
+
+  Future<PushDeviceSummary> revokePushDevice({
+    required String accessToken,
+    required String deviceId,
+  }) async {
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '/notification-push-devices/$deviceId/revoke',
+      accessToken: accessToken,
+    );
+    return PushDeviceSummary.fromJson(response);
+  }
+
+  Future<NotificationPreferencesSummary> fetchNotificationPreferences(
+    String accessToken,
+  ) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/notification-preferences',
+      accessToken: accessToken,
+    );
+    return NotificationPreferencesSummary.fromJson(response);
+  }
+
+  Future<NotificationPreferencesSummary> updateNotificationPreferences({
+    required String accessToken,
+    bool? inAppEnabled,
+    bool? priceDropsEnabled,
+    bool? receiptOutcomesEnabled,
+    bool? optimizationReadyEnabled,
+    bool? emailEnabled,
+    bool? pushEnabled,
+    bool? quietHoursEnabled,
+    int? quietHoursStartMinute,
+    int? quietHoursEndMinute,
+    String? quietHoursTimezone,
+  }) async {
+    final response = await _apiClient.patch<Map<String, dynamic>>(
+      '/notification-preferences',
+      accessToken: accessToken,
+      body: <String, dynamic>{
+        if (inAppEnabled != null) 'inAppEnabled': inAppEnabled,
+        if (priceDropsEnabled != null)
+          'priceDropsEnabled': priceDropsEnabled,
+        if (receiptOutcomesEnabled != null)
+          'receiptOutcomesEnabled': receiptOutcomesEnabled,
+        if (optimizationReadyEnabled != null)
+          'optimizationReadyEnabled': optimizationReadyEnabled,
+        if (emailEnabled != null) 'emailEnabled': emailEnabled,
+        if (pushEnabled != null) 'pushEnabled': pushEnabled,
+        if (quietHoursEnabled != null)
+          'quietHoursEnabled': quietHoursEnabled,
+        if (quietHoursStartMinute != null)
+          'quietHoursStartMinute': quietHoursStartMinute,
+        if (quietHoursEndMinute != null)
+          'quietHoursEndMinute': quietHoursEndMinute,
+        if (quietHoursTimezone != null)
+          'quietHoursTimezone': quietHoursTimezone,
+      },
+    );
+    return NotificationPreferencesSummary.fromJson(response);
+  }
 
   List<Map<String, dynamic>> _parseManualReceiptItems(String? rawReceipt) {
     if (rawReceipt == null || rawReceipt.trim().isEmpty) {
@@ -740,6 +835,93 @@ class LocationCoveragePreviewSummary {
       activeEstablishmentCount:
           (json['activeEstablishmentCount'] as num? ?? 0).toInt(),
       fallbackUsed: json['fallbackUsed'] as bool? ?? false,
+    );
+  }
+}
+
+class PushDeviceSummary {
+  PushDeviceSummary({
+    required this.id,
+    required this.platform,
+    required this.provider,
+    required this.deviceTokenTail,
+    required this.isActive,
+    required this.lastSeenAt,
+    this.appVersion,
+    this.locale,
+    this.timezone,
+    this.revokedAt,
+  });
+
+  final String id;
+  final String platform;
+  final String provider;
+  final String deviceTokenTail;
+  final bool isActive;
+  final String lastSeenAt;
+  final String? appVersion;
+  final String? locale;
+  final String? timezone;
+  final String? revokedAt;
+
+  factory PushDeviceSummary.fromJson(Map<String, dynamic> json) {
+    return PushDeviceSummary(
+      id: json['id'] as String,
+      platform: json['platform'] as String? ?? 'android',
+      provider: json['provider'] as String? ?? 'fcm',
+      deviceTokenTail: json['deviceTokenTail'] as String? ?? '',
+      isActive: json['isActive'] as bool? ?? false,
+      lastSeenAt: json['lastSeenAt'] as String? ?? '',
+      appVersion: json['appVersion'] as String?,
+      locale: json['locale'] as String?,
+      timezone: json['timezone'] as String?,
+      revokedAt: json['revokedAt'] as String?,
+    );
+  }
+}
+
+class NotificationPreferencesSummary {
+  NotificationPreferencesSummary({
+    required this.inAppEnabled,
+    required this.priceDropsEnabled,
+    required this.receiptOutcomesEnabled,
+    required this.optimizationReadyEnabled,
+    required this.emailEnabled,
+    required this.pushEnabled,
+    required this.quietHoursEnabled,
+    this.quietHoursStartMinute,
+    this.quietHoursEndMinute,
+    this.quietHoursTimezone,
+  });
+
+  final bool inAppEnabled;
+  final bool priceDropsEnabled;
+  final bool receiptOutcomesEnabled;
+  final bool optimizationReadyEnabled;
+  final bool emailEnabled;
+  final bool pushEnabled;
+  final bool quietHoursEnabled;
+  final int? quietHoursStartMinute;
+  final int? quietHoursEndMinute;
+  final String? quietHoursTimezone;
+
+  factory NotificationPreferencesSummary.fromJson(
+    Map<String, dynamic> json,
+  ) {
+    return NotificationPreferencesSummary(
+      inAppEnabled: json['inAppEnabled'] as bool? ?? true,
+      priceDropsEnabled: json['priceDropsEnabled'] as bool? ?? true,
+      receiptOutcomesEnabled:
+          json['receiptOutcomesEnabled'] as bool? ?? true,
+      optimizationReadyEnabled:
+          json['optimizationReadyEnabled'] as bool? ?? true,
+      emailEnabled: json['emailEnabled'] as bool? ?? false,
+      pushEnabled: json['pushEnabled'] as bool? ?? false,
+      quietHoursEnabled: json['quietHoursEnabled'] as bool? ?? false,
+      quietHoursStartMinute:
+          (json['quietHoursStartMinute'] as num?)?.toInt(),
+      quietHoursEndMinute: (json['quietHoursEndMinute'] as num?)?.toInt(),
+      quietHoursTimezone: json['quietHoursTimezone'] as String?,
     );
   }
 }

@@ -189,8 +189,12 @@ export type NotificationPreferencesResponse = {
   priceDropsEnabled: boolean;
   receiptOutcomesEnabled: boolean;
   optimizationReadyEnabled: boolean;
-  emailEnabled: false;
-  pushEnabled: false;
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+  quietHoursEnabled: boolean;
+  quietHoursStartMinute?: number | null;
+  quietHoursEndMinute?: number | null;
+  quietHoursTimezone?: string | null;
 };
 
 type RegionOffersApiResponse = {
@@ -378,6 +382,76 @@ type AdminProcessingJobResponse = {
     reviewReason?: string | null;
     purchaseDate?: string;
   } | null;
+};
+
+type AdminNotificationDeliveryResponse = {
+  id: string;
+  notificationId: string;
+  userId: string;
+  channel: 'email' | 'push';
+  status:
+    | 'queued'
+    | 'sending'
+    | 'retrying'
+    | 'delivered'
+    | 'failed'
+    | 'cancelled';
+  attemptCount: number;
+  maxAttempts: number;
+  providerMessage?: string | null;
+  lastFailureReason?: string | null;
+  nextAttemptAt?: string | null;
+  lastAttemptAt?: string | null;
+  deliveredAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  canRetry: boolean;
+  canCancel: boolean;
+  owner: {
+    id: string;
+    displayName: string;
+    email: string;
+  };
+  notification: {
+    id: string;
+    type:
+      | 'price_drop'
+      | 'receipt_outcome'
+      | 'optimization_ready'
+      | 'optimization_failed';
+    title: string;
+    resourceType?: string | null;
+    resourceId?: string | null;
+    createdAt: string;
+  };
+  destination?: {
+    kind: 'email' | 'push';
+    id: string;
+    label: string;
+    status: string;
+    provider?: string;
+  } | null;
+};
+
+type AdminNotificationDeliveryFilters = {
+  channel?: 'email' | 'push';
+  status?:
+    | 'all'
+    | 'queued'
+    | 'sending'
+    | 'retrying'
+    | 'delivered'
+    | 'failed'
+    | 'cancelled';
+  notificationType?:
+    | 'all'
+    | 'price_drop'
+    | 'receipt_outcome'
+    | 'optimization_ready'
+    | 'optimization_failed';
+  retryability?: 'all' | 'retryable' | 'not_retryable';
+  destination?: string;
+  search?: string;
 };
 
 type AdminProcessingJobDetailResponse = AdminProcessingJobResponse & {
@@ -947,6 +1021,12 @@ export async function updateNotificationPreferences(
       | 'priceDropsEnabled'
       | 'receiptOutcomesEnabled'
       | 'optimizationReadyEnabled'
+      | 'emailEnabled'
+      | 'pushEnabled'
+      | 'quietHoursEnabled'
+      | 'quietHoursStartMinute'
+      | 'quietHoursEndMinute'
+      | 'quietHoursTimezone'
     >
   >,
 ) {
@@ -1309,6 +1389,50 @@ export async function cancelAdminProcessingJob(
 ) {
   return apiFetch<AdminProcessingJobDetailResponse>(
     `/admin/processing-jobs/${id}/cancel`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    },
+    token,
+  );
+}
+
+export async function fetchAdminNotificationDeliveries(
+  token: string,
+  filters: AdminNotificationDeliveryFilters = {},
+) {
+  const query = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value && value !== 'all') {
+      query.set(key, value);
+    }
+  });
+
+  return apiFetch<AdminNotificationDeliveryResponse[]>(
+    `/admin/notification-deliveries${query.size ? `?${query.toString()}` : ''}`,
+    {},
+    token,
+  );
+}
+
+export async function retryAdminNotificationDelivery(
+  token: string,
+  id: string,
+) {
+  return apiFetch<AdminNotificationDeliveryResponse>(
+    `/admin/notification-deliveries/${id}/retry`,
+    { method: 'POST' },
+    token,
+  );
+}
+
+export async function cancelAdminNotificationDelivery(
+  token: string,
+  id: string,
+  reason?: string,
+) {
+  return apiFetch<AdminNotificationDeliveryResponse>(
+    `/admin/notification-deliveries/${id}/cancel`,
     {
       method: 'POST',
       body: JSON.stringify({ reason }),
@@ -1753,6 +1877,8 @@ export type {
   AdminMetricsResponse,
   AdminPublicSearchMetricsResponse,
   AdminOfferResponse,
+  AdminNotificationDeliveryFilters,
+  AdminNotificationDeliveryResponse,
   AdminProductResponse,
   AdminProductVariantResponse,
   AdminProcessingJobResponse,

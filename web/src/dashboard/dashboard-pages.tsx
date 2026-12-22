@@ -24,6 +24,8 @@ import {
   type AdminEstablishmentResponse,
   type AdminMetricsResponse,
   type MissingProductRequestResponse,
+  type AdminNotificationDeliveryFilters,
+  type AdminNotificationDeliveryResponse,
   type AdminOfferResponse,
   type AdminPublicSearchMetricsResponse,
   type AdminProcessingJobDetailResponse,
@@ -41,11 +43,13 @@ import {
   createAdminProductVariant,
   createAdminRegion,
   convertAdminMissingProductRequest,
+  cancelAdminNotificationDelivery,
   deleteAdminProduct,
   deleteAdminProductVariant,
   fetchAdminEstablishments,
   fetchAdminMetrics,
   fetchAdminMissingProductRequests,
+  fetchAdminNotificationDeliveries,
   fetchAdminOffers,
   fetchAdminProcessingJobDetail,
   fetchAdminProcessingJobs,
@@ -64,6 +68,7 @@ import {
   rejectAdminReceiptProcessing,
   rejectAdminMissingProductRequest,
   reprocessAdminReceiptProcessing,
+  retryAdminNotificationDelivery,
   retryAdminProcessingJob,
   reviewAdminProcessingJob,
   setAdminUserPremium,
@@ -96,6 +101,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import {
   Table,
@@ -294,6 +306,73 @@ function jobSeverity(status: AdminProcessingJobResponse['status']) {
   }
 
   return 'info' as const;
+}
+
+function notificationDeliveryStatusLabel(
+  status: AdminNotificationDeliveryResponse['status'],
+) {
+  const labels: Record<AdminNotificationDeliveryResponse['status'], string> = {
+    cancelled: 'Cancelada',
+    delivered: 'Entregue',
+    failed: 'Falhou',
+    queued: 'Em fila',
+    retrying: 'Tentando novamente',
+    sending: 'Enviando',
+  };
+
+  return labels[status];
+}
+
+function notificationDeliverySeverity(
+  status: AdminNotificationDeliveryResponse['status'],
+) {
+  if (status === 'failed') {
+    return 'critical' as const;
+  }
+  if (status === 'queued' || status === 'retrying' || status === 'sending') {
+    return 'warning' as const;
+  }
+  if (status === 'delivered') {
+    return 'healthy' as const;
+  }
+  return 'info' as const;
+}
+
+type AdminNotificationDeliveryFilterState = Required<
+  Pick<
+    AdminNotificationDeliveryFilters,
+    'status' | 'notificationType' | 'retryability'
+  >
+> &
+  Pick<AdminNotificationDeliveryFilters, 'channel' | 'destination' | 'search'>;
+
+const defaultNotificationDeliveryFilters: AdminNotificationDeliveryFilterState =
+  {
+    status: 'all',
+    notificationType: 'all',
+    retryability: 'all',
+    channel: undefined,
+    destination: '',
+    search: '',
+  };
+
+function notificationDeliveryFilterKey(
+  filters: AdminNotificationDeliveryFilterState,
+) {
+  return JSON.stringify(filters);
+}
+
+function toNotificationDeliveryApiFilters(
+  filters: AdminNotificationDeliveryFilterState,
+): AdminNotificationDeliveryFilters {
+  return {
+    channel: filters.channel,
+    status: filters.status,
+    notificationType: filters.notificationType,
+    retryability: filters.retryability,
+    destination: filters.destination?.trim() || undefined,
+    search: filters.search?.trim() || undefined,
+  };
 }
 
 function receiptTrustLabel(
@@ -1511,7 +1590,11 @@ export function AdminPricesPage() {
     data: offers,
     error,
     reload,
-  } = useAdminData<AdminOfferResponse[]>(fetchAdminOffers, [], ['fetchAdminOffers'],);
+  } = useAdminData<AdminOfferResponse[]>(
+    fetchAdminOffers,
+    [],
+    ['fetchAdminOffers'],
+  );
   const { data: products } = useAdminData<AdminProductResponse[]>(
     fetchAdminProducts,
     [],
@@ -1948,10 +2031,14 @@ export function AdminCatalogPage() {
     data: products,
     error,
     reload,
-  } = useAdminData<AdminProductResponse[]>(fetchAdminProducts, [], ['fetchAdminProducts'],);
+  } = useAdminData<AdminProductResponse[]>(
+    fetchAdminProducts,
+    [],
+    ['fetchAdminProducts'],
+  );
   const { data: variants, reload: reloadVariants } = useAdminData<
     AdminProductVariantResponse[]
-  >(fetchAdminProductVariants, [], ['fetchAdminProductVariants'],);
+  >(fetchAdminProductVariants, [], ['fetchAdminProductVariants']);
   const { data: offers } = useAdminData<AdminOfferResponse[]>(
     fetchAdminOffers,
     [],
@@ -3149,7 +3236,11 @@ export function AdminRegionsPage() {
     data: regions,
     error,
     reload,
-  } = useAdminData<AdminRegionResponse[]>(fetchAdminRegions, [], ['fetchAdminRegions'],);
+  } = useAdminData<AdminRegionResponse[]>(
+    fetchAdminRegions,
+    [],
+    ['fetchAdminRegions'],
+  );
   const { accessToken } = usePricely();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -3410,7 +3501,11 @@ export function AdminEstablishmentsPage() {
     data: establishments,
     error,
     reload,
-  } = useAdminData<AdminEstablishmentResponse[]>(fetchAdminEstablishments, [], ['fetchAdminEstablishments'],);
+  } = useAdminData<AdminEstablishmentResponse[]>(
+    fetchAdminEstablishments,
+    [],
+    ['fetchAdminEstablishments'],
+  );
   const { accessToken } = usePricely();
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [selectedRegionId, setSelectedRegionId] = useState('all');
@@ -3601,7 +3696,6 @@ export function AdminEstablishmentsPage() {
   );
 }
 
-
 function adminUserLocationLabel(user: AdminUserResponse) {
   if (!user.preferredRegion) {
     return 'Cidade nao definida';
@@ -3624,7 +3718,11 @@ export function AdminUsersPage() {
     data: users,
     error,
     reload,
-  } = useAdminData<AdminUserResponse[]>(fetchAdminUsers, [], ['fetchAdminUsers'],);
+  } = useAdminData<AdminUserResponse[]>(
+    fetchAdminUsers,
+    [],
+    ['fetchAdminUsers'],
+  );
   const [tokenAmounts, setTokenAmounts] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
 
@@ -3911,7 +4009,7 @@ export function AdminListsPage() {
   const { lists } = usePricely();
   const { data: auditedLists, error } = useAdminData<
     AdminShoppingListAuditResponse[]
-  >(fetchAdminShoppingLists, [], ['fetchAdminShoppingLists'],);
+  >(fetchAdminShoppingLists, [], ['fetchAdminShoppingLists']);
   const [selectedAudit, setSelectedAudit] =
     useState<AdminShoppingListAuditResponse | null>(null);
 
@@ -5223,6 +5321,21 @@ export function AdminReceiptAuditPage() {
 }
 
 export function AdminQueuePage() {
+  const { accessToken } = usePricely();
+  const [deliveryFilterDraft, setDeliveryFilterDraft] =
+    useState<AdminNotificationDeliveryFilterState>(
+      defaultNotificationDeliveryFilters,
+    );
+  const [deliveryFilters, setDeliveryFilters] =
+    useState<AdminNotificationDeliveryFilterState>(
+      defaultNotificationDeliveryFilters,
+    );
+  const deliveryFilterKey = notificationDeliveryFilterKey(deliveryFilters);
+  const notificationDeliveryLoader = (token: string) =>
+    fetchAdminNotificationDeliveries(
+      token,
+      toNotificationDeliveryApiFilters(deliveryFilters),
+    );
   const { data: metrics } = useAdminData<AdminMetricsResponse | null>(
     fetchAdminMetrics,
     null,
@@ -5238,6 +5351,64 @@ export function AdminQueuePage() {
     null,
     ['fetchAdminQueueHealth'],
   );
+  const {
+    data: notificationDeliveries,
+    error: notificationDeliveriesError,
+    reload: reloadNotificationDeliveries,
+  } = useAdminData<AdminNotificationDeliveryResponse[]>(
+    notificationDeliveryLoader,
+    [],
+    ['notificationDeliveries', deliveryFilterKey],
+  );
+  const [deliveryActionError, setDeliveryActionError] = useState<string | null>(
+    null,
+  );
+  const [activeDeliveryAction, setActiveDeliveryAction] = useState<
+    string | null
+  >(null);
+  const applyDeliveryFilters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setDeliveryFilters({
+      ...deliveryFilterDraft,
+      destination: deliveryFilterDraft.destination?.trim() ?? '',
+      search: deliveryFilterDraft.search?.trim() ?? '',
+    });
+  };
+  const clearDeliveryFilters = () => {
+    setDeliveryFilterDraft(defaultNotificationDeliveryFilters);
+    setDeliveryFilters(defaultNotificationDeliveryFilters);
+  };
+
+  const runDeliveryAction = async (
+    delivery: AdminNotificationDeliveryResponse,
+    action: 'retry' | 'cancel',
+  ) => {
+    if (!accessToken) {
+      return;
+    }
+    setDeliveryActionError(null);
+    setActiveDeliveryAction(`${action}:${delivery.id}`);
+    try {
+      if (action === 'retry') {
+        await retryAdminNotificationDelivery(accessToken, delivery.id);
+      } else {
+        await cancelAdminNotificationDelivery(
+          accessToken,
+          delivery.id,
+          'Cancelada pelo painel administrativo.',
+        );
+      }
+      await reloadNotificationDeliveries();
+    } catch (error) {
+      setDeliveryActionError(
+        error instanceof Error
+          ? error.message
+          : 'Nao foi possivel alterar a entrega.',
+      );
+    } finally {
+      setActiveDeliveryAction(null);
+    }
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[0.72fr_1.28fr]">
@@ -5386,6 +5557,273 @@ export function AdminQueuePage() {
                       >
                         <ExternalLinkIcon className="size-4" />
                       </a>
+                    </Button>
+                  </WithTooltip>
+                </div>
+              }
+            />
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/70 bg-card/90 shadow-sm lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Entregas de notificações</CardTitle>
+          <CardDescription>
+            Diagnóstico de email e push com dados sensíveis redigidos antes de
+            aparecer no painel.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          <form
+            className="grid gap-3 rounded-lg border border-border/70 bg-muted/20 p-3 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
+            onSubmit={applyDeliveryFilters}
+          >
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Canal
+              <Select
+                onValueChange={(value) =>
+                  setDeliveryFilterDraft((current) => ({
+                    ...current,
+                    channel:
+                      value === 'all' ? undefined : (value as 'email' | 'push'),
+                  }))
+                }
+                value={deliveryFilterDraft.channel ?? 'all'}
+              >
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Canal" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="email">Email</SelectItem>
+                  <SelectItem value="push">Push</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Status
+              <Select
+                onValueChange={(value) =>
+                  setDeliveryFilterDraft((current) => ({
+                    ...current,
+                    status:
+                      value as AdminNotificationDeliveryFilterState['status'],
+                  }))
+                }
+                value={deliveryFilterDraft.status}
+              >
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="queued">Em fila</SelectItem>
+                  <SelectItem value="sending">Enviando</SelectItem>
+                  <SelectItem value="retrying">Retry</SelectItem>
+                  <SelectItem value="delivered">Entregue</SelectItem>
+                  <SelectItem value="failed">Falhou</SelectItem>
+                  <SelectItem value="cancelled">Cancelada</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Tipo
+              <Select
+                onValueChange={(value) =>
+                  setDeliveryFilterDraft((current) => ({
+                    ...current,
+                    notificationType:
+                      value as AdminNotificationDeliveryFilterState['notificationType'],
+                  }))
+                }
+                value={deliveryFilterDraft.notificationType}
+              >
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Tipo" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="price_drop">Preço</SelectItem>
+                  <SelectItem value="receipt_outcome">Nota fiscal</SelectItem>
+                  <SelectItem value="optimization_ready">
+                    Otimização pronta
+                  </SelectItem>
+                  <SelectItem value="optimization_failed">
+                    Otimização falhou
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+              Retry
+              <Select
+                onValueChange={(value) =>
+                  setDeliveryFilterDraft((current) => ({
+                    ...current,
+                    retryability:
+                      value as AdminNotificationDeliveryFilterState['retryability'],
+                  }))
+                }
+                value={deliveryFilterDraft.retryability}
+              >
+                <SelectTrigger className="w-full bg-background">
+                  <SelectValue placeholder="Retry" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos</SelectItem>
+                  <SelectItem value="retryable">Pode retry</SelectItem>
+                  <SelectItem value="not_retryable">Sem retry</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <div className="grid gap-2 lg:col-span-5 lg:grid-cols-[1fr_1fr_auto_auto]">
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                Destino
+                <Input
+                  onChange={(event) =>
+                    setDeliveryFilterDraft((current) => ({
+                      ...current,
+                      destination: event.target.value,
+                    }))
+                  }
+                  placeholder="email mascarado, fcm, android"
+                  value={deliveryFilterDraft.destination}
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-medium text-muted-foreground">
+                Busca
+                <Input
+                  onChange={(event) =>
+                    setDeliveryFilterDraft((current) => ({
+                      ...current,
+                      search: event.target.value,
+                    }))
+                  }
+                  placeholder="id, usuário, título ou erro"
+                  value={deliveryFilterDraft.search}
+                />
+              </label>
+              <Button className="self-end" type="submit" variant="outline">
+                <SearchIcon className="size-4" />
+                Filtrar
+              </Button>
+              <Button
+                className="self-end"
+                onClick={clearDeliveryFilters}
+                type="button"
+                variant="ghost"
+              >
+                Limpar
+              </Button>
+            </div>
+          </form>
+          {notificationDeliveriesError ? (
+            <Alert variant="destructive">
+              <AlertTitle>Falha ao carregar entregas</AlertTitle>
+              <AlertDescription>{notificationDeliveriesError}</AlertDescription>
+            </Alert>
+          ) : null}
+          {deliveryActionError ? (
+            <Alert variant="destructive">
+              <AlertTitle>Ação não executada</AlertTitle>
+              <AlertDescription>{deliveryActionError}</AlertDescription>
+            </Alert>
+          ) : null}
+          {notificationDeliveries.length === 0 ? (
+            <ActionPlaceholder
+              icon={<BellRingIcon className="size-5" />}
+              title="Nenhuma entrega de notificação"
+              description="Email e push aparecerão aqui quando notificações gerarem tentativas de entrega. A central in-app continua registrada separadamente."
+              primaryAction={<a href="/dashboard">Ver overview</a>}
+              secondaryAction={<a href="/dashboard/fila">Ver jobs</a>}
+            />
+          ) : null}
+          {notificationDeliveries.slice(0, 12).map((delivery) => (
+            <AdminActionQueueItem
+              key={delivery.id}
+              severity={notificationDeliverySeverity(delivery.status)}
+              severityTooltip={`Entrega ${notificationDeliveryStatusLabel(
+                delivery.status,
+              ).toLowerCase()} para ${delivery.channel}.`}
+              title={
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-card text-muted-foreground">
+                    <BellRingIcon className="size-4" />
+                  </span>
+                  <span className="truncate">
+                    {delivery.notification.title}
+                  </span>
+                </span>
+              }
+              description={
+                <>
+                  {delivery.owner.displayName} · {delivery.owner.email} ·{' '}
+                  {delivery.destination?.label ?? 'Destino não vinculado'}
+                  {delivery.lastFailureReason ? (
+                    <span className="mt-2 block rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">
+                      {delivery.lastFailureReason}
+                    </span>
+                  ) : null}
+                </>
+              }
+              age={`Atualizada ${formatFreshnessLabel(delivery.updatedAt)}`}
+              context={
+                <>
+                  {delivery.channel} · tentativa {delivery.attemptCount}/
+                  {delivery.maxAttempts}
+                  {delivery.nextAttemptAt
+                    ? ` · próxima ${formatFreshnessLabel(delivery.nextAttemptAt)}`
+                    : ''}
+                </>
+              }
+              meta={
+                <>
+                  ID técnico: entrega {delivery.id} · notificação{' '}
+                  {delivery.notificationId}
+                  {delivery.providerMessage
+                    ? ` · provider ${delivery.providerMessage}`
+                    : ''}
+                </>
+              }
+              action={
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <StatusBadge
+                    family="queue"
+                    status={delivery.status}
+                    tooltip={`Status de entrega ${delivery.channel}.`}
+                  >
+                    {notificationDeliveryStatusLabel(delivery.status)}
+                  </StatusBadge>
+                  <WithTooltip label="Reenfileira a entrega quando ainda há tentativas disponíveis.">
+                    <Button
+                      disabled={
+                        !delivery.canRetry || activeDeliveryAction !== null
+                      }
+                      onClick={() => void runDeliveryAction(delivery, 'retry')}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {activeDeliveryAction === `retry:${delivery.id}`
+                        ? 'Reenfileirando...'
+                        : 'Retry'}
+                    </Button>
+                  </WithTooltip>
+                  <WithTooltip label="Cancela entregas ainda em fila ou retry, preservando o histórico.">
+                    <Button
+                      className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                      disabled={
+                        !delivery.canCancel || activeDeliveryAction !== null
+                      }
+                      onClick={() => void runDeliveryAction(delivery, 'cancel')}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      {activeDeliveryAction === `cancel:${delivery.id}`
+                        ? 'Cancelando...'
+                        : 'Cancelar'}
                     </Button>
                   </WithTooltip>
                 </div>

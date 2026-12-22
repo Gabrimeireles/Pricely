@@ -21,6 +21,11 @@ on:
         required: false
         type: string
         default: ""
+      diagnose_server:
+        description: "Inspect homolog server compose, ports, route status, and proxy hints without deploying."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -137,7 +142,76 @@ jobs:
           echo "Unable to scan SSH host key for $DEPLOY_HOST"
           exit 1
 
+      - name: Diagnose server routes and proxy
+        if: ${{ inputs.diagnose_server == true }}
+        shell: bash
+        run: |
+          # As variáveis vão pelo stdin, escapadas com %q: nada do runner se expande na linha do ssh.
+          {
+            printf 'DEPLOY_PATH=%q VITE_API_BASE_URL=%q\n' "$DEPLOY_PATH" "$VITE_API_BASE_URL"
+            cat <<'ENDSSH'
+          set -euo pipefail
+
+          echo "== Host identity =="
+          hostname
+          date -u
+
+          echo "== Compose public env =="
+          if [ -f "$DEPLOY_PATH/.env" ]; then
+            grep -E '^(BACKEND_IMAGE|WEB_IMAGE|IMAGE_TAG|BACKEND_PORT|WEB_PORT|WEB_APP_URL|VITE_API_BASE_URL|NODE_ENV)=' "$DEPLOY_PATH/.env" || true
+          else
+            echo "Missing $DEPLOY_PATH/.env"
+          fi
+
+          echo "== Docker containers =="
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Ports}}\t{{.Status}}'
+
+          echo "== Compose status =="
+          if [ -f "$DEPLOY_PATH/docker-compose.yml" ]; then
+            cd "$DEPLOY_PATH"
+            docker compose --env-file .env ps
+          fi
+
+          echo "== Listening TCP ports =="
+          if command -v ss >/dev/null 2>&1; then
+            ss -ltnp || true
+          elif command -v netstat >/dev/null 2>&1; then
+            netstat -ltnp || true
+          fi
+
+          backend_port="$(grep -E '^BACKEND_PORT=' "$DEPLOY_PATH/.env" | tail -1 | cut -d= -f2- || true)"
+          backend_port="${backend_port:-3000}"
+          api_base="${VITE_API_BASE_URL%/}"
+
+          echo "== Server-local route smoke =="
+          for base in "http://127.0.0.1:${backend_port}" "$api_base"; do
+            echo "-- Base: $base"
+            for route in /health /admin/processing-jobs /admin/queue-health /admin/missing-product-requests /admin/notification-deliveries; do
+              status="$(curl -sS -L --connect-timeout 5 --max-time 15 -o /tmp/pricely-diagnostic-body -w '%{http_code}' "$base$route" || true)"
+              body="$(head -c 220 /tmp/pricely-diagnostic-body 2>/dev/null || true)"
+              printf '%s %s %s\n' "$status" "$route" "$body"
+            done
+          done
+
+          echo "== Proxy service hints =="
+          for service in nginx caddy traefik cloudflared; do
+            if command -v systemctl >/dev/null 2>&1; then
+              systemctl is-active "$service" >/dev/null 2>&1 && systemctl status "$service" --no-pager -l || true
+            fi
+          done
+
+          echo "== Proxy config hints =="
+          for path in /etc/nginx /etc/caddy /etc/traefik /etc/cloudflared /etc/systemd/system; do
+            if [ -d "$path" ]; then
+              echo "-- $path"
+              grep -RInE 'apipricely|pricely|localhost:3000|127\.0\.0\.1:3000|localhost:3003|127\.0\.0\.1:3003|:5173' "$path" 2>/dev/null || true
+            fi
+          done
+          ENDSSH
+          } | ssh "$DEPLOY_USER@$DEPLOY_HOST" bash -s
+
       - name: Upload compose and env files
+        if: ${{ inputs.diagnose_server != true }}
         shell: bash
         run: |
           mkdir -p .deploy
@@ -181,6 +255,7 @@ jobs:
           scp .deploy/.env.web "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/.env.web"
 
       - name: Deploy containers
+        if: ${{ inputs.diagnose_server != true }}
         shell: bash
         run: |
           GHCR_AUTH_TOKEN="$GHCR_TOKEN"
@@ -217,7 +292,7 @@ jobs:
           BACKUP_FILE="backups/pre-deploy-${IMAGE_TAG}-$(date -u +%Y%m%dT%H%M%SZ).dump"
           echo "Creating verified pre-deploy database backup at $BACKUP_FILE..."
           docker compose --env-file .env exec -T postgres sh -lc \
-            'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner' \
+            'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner' </dev/null \
             > "$BACKUP_FILE"
           chmod 600 "$BACKUP_FILE"
           docker compose --env-file .env exec -T postgres sh -lc \
@@ -241,6 +316,51 @@ jobs:
 
           docker compose --env-file .env up -d --force-recreate backend web
 
+          backend_image="$(docker inspect --format '{{ .Config.Image }}' "$(docker compose --env-file .env ps -q backend)")"
+          web_image="$(docker inspect --format '{{ .Config.Image }}' "$(docker compose --env-file .env ps -q web)")"
+          case "$backend_image" in
+            *":$IMAGE_TAG") echo "Backend container image matches $IMAGE_TAG" ;;
+            *) echo "Backend container image mismatch: expected tag $IMAGE_TAG, got $backend_image"; exit 1 ;;
+          esac
+          case "$web_image" in
+            *":$IMAGE_TAG") echo "Web container image matches $IMAGE_TAG" ;;
+            *) echo "Web container image mismatch: expected tag $IMAGE_TAG, got $web_image"; exit 1 ;;
+          esac
+
+          echo "Waiting for backend API..."
+          for attempt in $(seq 1 30); do
+            if docker compose --env-file .env exec -T backend node -e \
+              "fetch('http://127.0.0.1:3000/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))" </dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              echo "Backend API did not become ready"
+              docker compose --env-file .env logs --tail=160 backend
+              exit 1
+            fi
+            sleep 5
+          done
+
+          echo "Checking backend internal admin routes..."
+          docker compose --env-file .env exec -T backend node <<'NODE'
+          const routes = [
+            '/admin/processing-jobs',
+            '/admin/queue-health',
+            '/admin/missing-product-requests',
+            '/admin/notification-deliveries',
+          ];
+
+          for (const route of routes) {
+            const response = await fetch(`http://127.0.0.1:3000${route}`);
+            if (response.status !== 401 && response.status !== 403) {
+              console.error(`Internal protected route ${route} returned HTTP ${response.status}`);
+              console.error(await response.text());
+              process.exit(1);
+            }
+            console.log(`Internal protected route ${route} is exposed and protected with HTTP ${response.status}`);
+          }
+          NODE
+
           echo "Waiting for web production server..."
           for attempt in $(seq 1 30); do
             if docker compose --env-file .env exec -T web sh -lc \
@@ -261,6 +381,7 @@ jobs:
           ENDSSH
 
       - name: Health check
+        if: ${{ inputs.diagnose_server != true }}
         shell: bash
         run: |
           for _ in $(seq 1 20); do
@@ -274,6 +395,46 @@ jobs:
           echo "Health check failed"
           cat /tmp/health.body || true
           exit 1
+
+      - name: Public API route smoke
+        if: ${{ inputs.diagnose_server != true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          api_base="${VITE_API_BASE_URL%/}"
+          [ -n "$api_base" ] || { echo "Missing VITE_API_BASE_URL"; exit 1; }
+
+          status=$(curl -sS -L --connect-timeout 5 --max-time 15 -o /tmp/api-health.body -w "%{http_code}" "$api_base/health" || true)
+          if ! echo "$status" | grep -q '^2[0-9][0-9]$'; then
+            echo "Public API health failed with HTTP $status"
+            cat /tmp/api-health.body || true
+            exit 1
+          fi
+
+          for route in \
+            /admin/processing-jobs \
+            /admin/queue-health \
+            /admin/missing-product-requests \
+            /admin/notification-deliveries
+          do
+            status=$(curl -sS -L --connect-timeout 5 --max-time 15 -o /tmp/api-route.body -w "%{http_code}" "$api_base$route" || true)
+            case "$status" in
+              401|403)
+                echo "Protected route $route is exposed and protected with HTTP $status"
+                ;;
+              404)
+                echo "Protected route $route returned 404; public API is not serving the expected backend routes"
+                cat /tmp/api-route.body || true
+                exit 1
+                ;;
+              *)
+                echo "Protected route $route returned unexpected HTTP $status"
+                cat /tmp/api-route.body || true
+                exit 1
+                ;;
+            esac
+          done
 
   report-status:
     name: Report deploy status
@@ -290,7 +451,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           FAILED: ${{ contains(needs.*.result, 'failure') }}
-          SUCCEEDED: ${{ needs.deploy.result == 'success' }}
+          # Diagnóstico não faz deploy: o sucesso dele não fecha a issue.
+          SUCCEEDED: ${{ needs.deploy.result == 'success' && inputs.diagnose_server != true }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: |

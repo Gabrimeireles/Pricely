@@ -21,7 +21,6 @@ import {
 import { resetPricely } from '@/test/pricely-mock';
 import { TestQueryProvider } from '@/test/query-client';
 
-
 import {
   AdminCatalogPage,
   AdminEstablishmentsPage,
@@ -35,13 +34,14 @@ import {
   AdminUsersPage,
 } from './dashboard-pages';
 
-const renderWithQuery = (ui: ReactElement) => render(ui, { wrapper: TestQueryProvider });
-
+const renderWithQuery = (ui: ReactElement) =>
+  render(ui, { wrapper: TestQueryProvider });
 
 const fetchAdminMetrics = vi.fn();
 const fetchAdminPublicSearchMetrics = vi.fn();
 const fetchAdminQueueHealth = vi.fn();
 const fetchAdminProcessingJobs = vi.fn();
+const fetchAdminNotificationDeliveries = vi.fn();
 const fetchAdminProcessingJobDetail = vi.fn();
 const fetchAdminReceiptProcessing = vi.fn();
 const fetchAdminReceiptProcessingDetail = vi.fn();
@@ -59,6 +59,8 @@ const rejectAdminMissingProductRequest = vi.fn();
 const retryAdminProcessingJob = vi.fn();
 const reviewAdminProcessingJob = vi.fn();
 const cancelAdminProcessingJob = vi.fn();
+const retryAdminNotificationDelivery = vi.fn();
+const cancelAdminNotificationDelivery = vi.fn();
 const createAdminOffer = vi.fn();
 const updateAdminOffer = vi.fn();
 const deleteAdminProduct = vi.fn();
@@ -87,6 +89,8 @@ vi.mock('@/app/api', () => ({
   fetchAdminQueueHealth: (...args: unknown[]) => fetchAdminQueueHealth(...args),
   fetchAdminProcessingJobs: (...args: unknown[]) =>
     fetchAdminProcessingJobs(...args),
+  fetchAdminNotificationDeliveries: (...args: unknown[]) =>
+    fetchAdminNotificationDeliveries(...args),
   fetchAdminProcessingJobDetail: (...args: unknown[]) =>
     fetchAdminProcessingJobDetail(...args),
   fetchAdminReceiptProcessing: (...args: unknown[]) =>
@@ -126,6 +130,10 @@ vi.mock('@/app/api', () => ({
     reviewAdminProcessingJob(...args),
   cancelAdminProcessingJob: (...args: unknown[]) =>
     cancelAdminProcessingJob(...args),
+  retryAdminNotificationDelivery: (...args: unknown[]) =>
+    retryAdminNotificationDelivery(...args),
+  cancelAdminNotificationDelivery: (...args: unknown[]) =>
+    cancelAdminNotificationDelivery(...args),
   createAdminOffer: (...args: unknown[]) => createAdminOffer(...args),
   createAdminProduct: vi.fn(),
   createAdminProductVariant: vi.fn(),
@@ -309,6 +317,7 @@ describe('Admin dashboard pages', () => {
     fetchAdminPublicSearchMetrics.mockReset();
     fetchAdminQueueHealth.mockReset();
     fetchAdminProcessingJobs.mockReset();
+    fetchAdminNotificationDeliveries.mockReset();
     fetchAdminProcessingJobDetail.mockReset();
     fetchAdminReceiptProcessing.mockReset();
     fetchAdminReceiptProcessingDetail.mockReset();
@@ -326,7 +335,10 @@ describe('Admin dashboard pages', () => {
     retryAdminProcessingJob.mockReset();
     reviewAdminProcessingJob.mockReset();
     cancelAdminProcessingJob.mockReset();
+    retryAdminNotificationDelivery.mockReset();
+    cancelAdminNotificationDelivery.mockReset();
     fetchAdminMissingProductRequests.mockResolvedValue([]);
+    fetchAdminNotificationDeliveries.mockResolvedValue([]);
     createAdminOffer.mockReset();
     updateAdminOffer.mockReset();
     deleteAdminProduct.mockReset();
@@ -493,6 +505,85 @@ describe('Admin dashboard pages', () => {
         },
       },
     ]);
+    fetchAdminNotificationDeliveries.mockResolvedValue([
+      {
+        id: 'attempt-1',
+        notificationId: 'notification-1',
+        userId: 'user-1',
+        channel: 'email',
+        status: 'failed',
+        attemptCount: 1,
+        maxAttempts: 3,
+        providerMessage: 'redacted:123456',
+        lastFailureReason: 'provider rejected [email] token [token]',
+        nextAttemptAt: null,
+        lastAttemptAt: '2026-05-10T04:02:00.000Z',
+        deliveredAt: null,
+        createdAt: '2026-05-10T04:00:00.000Z',
+        updatedAt: '2026-05-10T04:03:00.000Z',
+        canRetry: true,
+        canCancel: false,
+        owner: {
+          id: 'user-1',
+          displayName: 'Cliente Teste',
+          email: 'cl***@pricely.local',
+        },
+        notification: {
+          id: 'notification-1',
+          type: 'price_drop',
+          title: 'Preco menor para arroz',
+          resourceType: 'product_offer',
+          resourceId: 'offer-1',
+          createdAt: '2026-05-10T04:00:00.000Z',
+        },
+        destination: {
+          kind: 'email',
+          id: 'destination-1',
+          label: 'cl***@pricely.local',
+          status: 'verified',
+        },
+      },
+      {
+        id: 'attempt-2',
+        notificationId: 'notification-2',
+        userId: 'user-2',
+        channel: 'push',
+        status: 'queued',
+        attemptCount: 0,
+        maxAttempts: 3,
+        providerMessage: null,
+        lastFailureReason: null,
+        nextAttemptAt: '2026-05-10T04:10:00.000Z',
+        lastAttemptAt: null,
+        deliveredAt: null,
+        createdAt: '2026-05-10T04:01:00.000Z',
+        updatedAt: '2026-05-10T04:01:00.000Z',
+        canRetry: false,
+        canCancel: true,
+        owner: {
+          id: 'user-2',
+          displayName: 'Cliente Push',
+          email: 'pu***@pricely.local',
+        },
+        notification: {
+          id: 'notification-2',
+          type: 'optimization_ready',
+          title: 'Lista pronta',
+          resourceType: 'optimization_run',
+          resourceId: 'run-1',
+          createdAt: '2026-05-10T04:01:00.000Z',
+        },
+        destination: {
+          kind: 'push',
+          id: 'device-1',
+          label: 'android redacted:il-123',
+          status: 'active',
+          provider: 'fcm',
+        },
+      },
+    ]);
+    retryAdminNotificationDelivery.mockResolvedValue({});
+    cancelAdminNotificationDelivery.mockResolvedValue({});
 
     renderWithQuery(<AdminQueuePage />);
 
@@ -503,7 +594,89 @@ describe('Admin dashboard pages', () => {
     expect(screen.getByText('Lista: Compra da semana')).toBeTruthy();
     expect(screen.getByText(/Menor total na cidade/)).toBeTruthy();
     expect(screen.getByLabelText('Abrir detalhe do job job-1')).toBeTruthy();
+    expect(await screen.findByText('Entregas de notificações')).toBeTruthy();
+    expect(screen.getByText('Preco menor para arroz')).toBeTruthy();
+    expect(
+      screen.getAllByText(/cl\*\*\*@pricely.local/).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText('Lista pronta')).toBeTruthy();
+    expect(screen.getByText(/android redacted:il-123/)).toBeTruthy();
+    expect(screen.getByText(/provider rejected \[email\]/)).toBeTruthy();
+    expect(screen.queryByText(/cliente@pricely.local/)).toBeNull();
+    expect(screen.queryByText(/provider-message-secret/)).toBeNull();
+    const enabledRetryButton = screen
+      .getAllByRole('button', { name: 'Retry' })
+      .find((button) => !button.hasAttribute('disabled'));
+    expect(enabledRetryButton).toBeTruthy();
+    fireEvent.click(enabledRetryButton!);
+    await waitFor(() =>
+      expect(retryAdminNotificationDelivery).toHaveBeenCalledWith(
+        'token',
+        'attempt-1',
+      ),
+    );
+    const enabledCancelButton = screen
+      .getAllByRole('button', { name: 'Cancelar' })
+      .find((button) => !button.hasAttribute('disabled'));
+    expect(enabledCancelButton).toBeTruthy();
+    fireEvent.click(enabledCancelButton!);
+    await waitFor(() =>
+      expect(cancelAdminNotificationDelivery).toHaveBeenCalledWith(
+        'token',
+        'attempt-2',
+        'Cancelada pelo painel administrativo.',
+      ),
+    );
     expect(screen.queryByText('Go to link')).toBeNull();
+  });
+
+  it('applies notification delivery destination and search filters from the queue page', async () => {
+    fetchAdminMetrics.mockResolvedValue({
+      queuedJobs: 0,
+      activeUsers: 1,
+      shoppingListsCount: 0,
+      optimizationRunsCount: 0,
+      activeRegions: 1,
+      activeEstablishments: 1,
+      activeOffers: 0,
+      productCount: 0,
+      globalEstimatedSavings: 0,
+    });
+    fetchAdminQueueHealth.mockResolvedValue({
+      queuedJobs: 0,
+      runningJobs: 0,
+      failedJobs: 0,
+      completedJobs: 0,
+      jobsByStatus: {},
+      queues: [],
+      recentFailures: [],
+    });
+    fetchAdminProcessingJobs.mockResolvedValue([]);
+    fetchAdminNotificationDeliveries.mockResolvedValue([]);
+
+    renderWithQuery(<AdminQueuePage />);
+
+    const destinationInput = await screen.findByLabelText('Destino');
+    fireEvent.change(destinationInput, {
+      target: { value: 'android' },
+    });
+    fireEvent.change(screen.getByLabelText('Busca'), {
+      target: { value: 'Lista pronta' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /filtrar/i }));
+
+    await waitFor(() =>
+      expect(fetchAdminNotificationDeliveries).toHaveBeenLastCalledWith(
+        'token',
+        expect.objectContaining({
+          destination: 'android',
+          search: 'Lista pronta',
+          retryability: 'all',
+          status: 'all',
+          notificationType: 'all',
+        }),
+      ),
+    );
   });
 
   it('renders queue detail as operational diagnostics without business audit payloads', async () => {
