@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -111,6 +112,30 @@ export class AuthService {
     });
 
     return { status: 'ok' };
+  }
+
+  // Exige a senha atual: um token roubado não basta para apagar a conta. O banco apaga em
+  // cascata tudo que pertence ao usuário (sessões inclusive); ofertas vindas de notas ficam.
+  async deleteAccount(userId: string, password: string) {
+    const user = await this.usersService.findById(userId);
+
+    if (!user) {
+      throw new UnauthorizedException('The provided session is no longer valid');
+    }
+
+    // 403, não 401: o cliente trata 401 como sessão expirada e desconectaria a pessoa.
+    if (!(await compare(password, user.passwordHash))) {
+      throw new ForbiddenException('Senha incorreta.');
+    }
+
+    if (user.role === 'admin') {
+      throw new ForbiddenException(
+        'Conta de administrador não pode ser excluída por aqui.',
+      );
+    }
+
+    await this.prisma.userAccount.delete({ where: { id: user.id } });
+    this.logger.log(`Deleted account ${user.id}`);
   }
 
   async getCurrentUser(userId: string) {

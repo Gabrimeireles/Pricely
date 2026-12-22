@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -12,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { type Request, type Response } from 'express';
 import { AuthService } from './auth.service';
+import { DeleteAccountDto } from './dto/delete-account.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { UpdatePreferredRegionDto } from './dto/update-preferred-region.dto';
@@ -67,6 +69,18 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async me(@CurrentUser() user: JwtUserPayload) {
     return this.authService.getCurrentUser(user.sub);
+  }
+
+  @Delete('me')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteAccount(
+    @CurrentUser() user: JwtUserPayload,
+    @Body() body: DeleteAccountDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.deleteAccount(user.sub, body.password);
+    this.clearRefreshCookie(response);
   }
 
   @Patch('preferred-region')

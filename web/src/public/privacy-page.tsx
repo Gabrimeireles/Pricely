@@ -140,9 +140,13 @@ export function PrivacyPage() {
             <Link className="text-primary" to="/configuracoes">
               Configurações
             </Link>
-            , e todo e-mail traz um link para descadastrar. Para os demais
-            pedidos, inclusive excluir a conta, escreva para {contact};
-            respondemos em até 15 dias.
+            , e todo e-mail traz um link para descadastrar. A conta se exclui na
+            hora em Configurações, no site ou no app (veja{' '}
+            <Link className="text-primary" to="/excluir-conta">
+              como excluir a conta
+            </Link>
+            ). Para os demais pedidos, escreva para {contact}; respondemos em
+            até 15 dias.
           </p>
         </Section>
 

@@ -52,6 +52,20 @@ class HttpApiClient implements ApiClient {
     return _decodeResponse<T>(response);
   }
 
+  Future<T> delete<T>(
+    String path, {
+    Object? body,
+    String? accessToken,
+  }) async {
+    final uri = Uri.parse('${ApiEnvironment.baseUrl}$path');
+    final response = await _client.delete(
+      uri,
+      headers: _headers(accessToken),
+      body: body == null ? null : jsonEncode(body),
+    );
+    return _decodeResponse<T>(response);
+  }
+
   Map<String, String> _headers(String? accessToken) {
     return <String, String>{
       'Content-Type': 'application/json',

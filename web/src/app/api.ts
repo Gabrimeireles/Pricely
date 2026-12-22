@@ -945,6 +945,14 @@ export async function signOutSession() {
   });
 }
 
+export async function deleteAccount(token: string, password: string) {
+  return apiFetch<null>(
+    '/auth/me',
+    { method: 'DELETE', body: JSON.stringify({ password }) },
+    token,
+  );
+}
+
 export async function fetchMe(token: string) {
   return apiFetch<AuthSessionResponse['user']>('/auth/me', {}, token);
 }

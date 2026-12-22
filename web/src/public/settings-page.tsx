@@ -13,6 +13,7 @@ import { PageHead } from '@/components/shopper/section';
 import { updateNotificationPreferences } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
 import { notificationPreferencesKey, useNotificationPreferencesQuery } from '@/app/queries';
+import { DeleteAccountSection } from './delete-account-section';
 import { EmailDestinationSection } from './email-destination-section';
 import { useLocationCtx } from './shopper-shell';
 
@@ -162,6 +163,9 @@ export function SettingsPage() {
           </div>
           <div className="mt-3.5">
             <StatusBadge tone="primary" icon={ShieldCheckIcon}>Conta verificada</StatusBadge>
+          </div>
+          <div className="mt-3.5 border-t border-border">
+            <DeleteAccountSection />
           </div>
         </Section>
 
