@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
+import '../../../core/networking/http_api_client.dart';
 import '../../../core/storage/local_cache_service.dart';
 import '../../shared/data/pricely_backend_gateway.dart';
 
@@ -118,6 +121,49 @@ class AuthController extends ChangeNotifier {
       regionSlug: regionSlug,
     );
     notifyListeners();
+  }
+
+  /// Exclui a conta no servidor e desconecta. Devolve a mensagem de erro, ou null se excluiu.
+  Future<String?> deleteAccount(String password) async {
+    final token = _accessToken;
+    if (token == null) {
+      return 'Entre na conta para excluí-la.';
+    }
+
+    try {
+      await _backendGateway.deleteAccount(
+        accessToken: token,
+        password: password,
+      );
+    } on ApiException catch (error) {
+      // O app não renova o token de acesso (15 min): no 401, desconecta para a pessoa entrar de novo.
+      if (error.statusCode == 401) {
+        await signOut();
+        return 'Sua sessão expirou. Entre de novo para excluir a conta.';
+      }
+      // 403 traz o motivo (senha errada, conta de administrador); o resto é falha de rede ou servidor.
+      return error.statusCode == 403
+          ? _serverMessage(error.message) ?? 'Senha incorreta.'
+          : 'Não deu para excluir agora. Tente de novo em instantes.';
+    } catch (_) {
+      return 'Não deu para excluir agora. Tente de novo em instantes.';
+    }
+
+    await signOut();
+    return null;
+  }
+
+  String? _serverMessage(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final error = decoded['error'];
+      final message =
+          error is Map<String, dynamic> ? error['message'] : decoded['message'];
+      return message is String ? message : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<void> signOut() async {

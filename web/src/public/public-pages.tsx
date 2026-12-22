@@ -39,6 +39,7 @@ import {
   submitReceipt,
 } from '@/app/api';
 import { usePricely } from '@/app/pricely-context';
+import { takeSignInNotice } from '@/app/sign-in-notice';
 import type {
   OptimizationModeId,
   ShoppingList,
@@ -574,6 +575,7 @@ function AuthCard({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSignUp = initialMode === 'sign-up';
+  const [notice] = useState(takeSignInNotice);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -665,6 +667,11 @@ function AuthCard({
           </CardContent>
 
           <CardContent className="grid content-start gap-7 p-8 lg:p-12">
+            {notice ? (
+              <Alert>
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            ) : null}
             <Tabs
               onValueChange={(value) =>
                 navigate(value === 'sign-up' ? '/criar-conta' : '/entrar')

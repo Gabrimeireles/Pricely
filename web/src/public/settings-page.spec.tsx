@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationPreferencesResponse } from '@/app/api';
 import { resetPricely } from '@/test/pricely-mock';
@@ -77,7 +78,12 @@ async function pick(trigger: string, option: string) {
 }
 
 const renderPage = () =>
-  render(<SettingsPage />, { wrapper: TestQueryProvider });
+  render(
+    <MemoryRouter>
+      <SettingsPage />
+    </MemoryRouter>,
+    { wrapper: TestQueryProvider },
+  );
 
 describe('SettingsPage notification channels', () => {
   beforeEach(() => {

@@ -47,6 +47,17 @@ class PricelyBackendGateway {
     return AuthUser.fromJson(response);
   }
 
+  Future<void> deleteAccount({
+    required String accessToken,
+    required String password,
+  }) async {
+    await _apiClient.delete<Map<String, dynamic>>(
+      '/auth/me',
+      accessToken: accessToken,
+      body: <String, dynamic>{'password': password},
+    );
+  }
+
   Future<AuthUser> updatePreferredRegion({
     required String accessToken,
     required String regionSlug,

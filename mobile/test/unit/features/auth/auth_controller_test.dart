@@ -193,4 +193,99 @@ void main() {
 
     expect(controller.currentUser?.preferredRegionSlug, 'sao-paulo-sp');
   });
+
+  group('deleteAccount', () {
+    Future<(AuthController, LocalCacheService, List<http.Request>)> signedIn(
+      http.Response Function() onDelete,
+    ) async {
+      final cacheService = LocalCacheService(InMemoryKeyValueStore());
+      await cacheService.saveAuthToken('token-del');
+      final requests = <http.Request>[];
+      final controller = AuthController(
+        cacheService: cacheService,
+        backendGateway: PricelyBackendGateway(
+          HttpApiClient(
+            client: MockClient((request) async {
+              requests.add(request);
+              if (request.method == 'DELETE') return onDelete();
+              return http.Response(
+                jsonEncode(<String, dynamic>{
+                  'id': 'user-9',
+                  'email': 'apagar@pricely.app',
+                  'displayName': 'Apagar',
+                  'role': 'customer',
+                  'profileStats': <String, dynamic>{
+                    'shoppingListsCount': 0,
+                    'totalEstimatedSavings': 0,
+                    'completedOptimizationRuns': 0,
+                    'contributionsCount': 0,
+                    'receiptSubmissionsCount': 0,
+                    'offerReportsCount': 0,
+                  },
+                }),
+                200,
+              );
+            }),
+          ),
+        ),
+      );
+      await controller.bootstrap();
+      return (controller, cacheService, requests);
+    }
+
+    test('sends the password, then signs out and clears the token', () async {
+      final (controller, cache, requests) =
+          await signedIn(() => http.Response('', 204));
+
+      final error = await controller.deleteAccount('minha-senha-1');
+
+      expect(error, isNull);
+      final delete = requests.singleWhere((r) => r.method == 'DELETE');
+      expect(delete.url.path, endsWith('/auth/me'));
+      expect(delete.headers['Authorization'], 'Bearer token-del');
+      expect(jsonDecode(delete.body), {'password': 'minha-senha-1'});
+      expect(controller.isAuthenticated, isFalse);
+      expect(await cache.loadAuthToken(), isNull);
+    });
+
+    test('wrong password keeps the session and returns the server reason',
+        () async {
+      final (controller, cache, _) = await signedIn(
+        () => http.Response(
+          jsonEncode({
+            'statusCode': 403,
+            'error': {'message': 'Senha incorreta.', 'statusCode': 403},
+          }),
+          403,
+        ),
+      );
+
+      final error = await controller.deleteAccount('errada-123');
+
+      expect(error, 'Senha incorreta.');
+      expect(controller.isAuthenticated, isTrue);
+      expect(await cache.loadAuthToken(), 'token-del');
+    });
+
+    test('expired access token signs out and asks to sign in again', () async {
+      final (controller, cache, _) = await signedIn(
+        () => http.Response('{"statusCode":401}', 401),
+      );
+
+      final error = await controller.deleteAccount('minha-senha-1');
+
+      expect(error, contains('Entre de novo'));
+      expect(controller.isAuthenticated, isFalse);
+      expect(await cache.loadAuthToken(), isNull);
+    });
+
+    test('server failure keeps the session with a retry message', () async {
+      final (controller, _, _) = await signedIn(() => http.Response('', 503));
+
+      final error = await controller.deleteAccount('minha-senha-1');
+
+      expect(error, contains('Tente de novo'));
+      expect(controller.isAuthenticated, isTrue);
+    });
+  });
 }

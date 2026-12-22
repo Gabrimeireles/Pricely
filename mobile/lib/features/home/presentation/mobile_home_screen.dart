@@ -3,6 +3,7 @@
 import '../../../app/router.dart';
 import '../../../app/app_scope.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../auth/presentation/delete_account_dialog.dart';
 import '../../discovery/application/market_discovery_controller.dart';
 import '../../location/application/mobile_location_controller.dart';
 import '../../optimization/application/optimization_controller.dart';
@@ -1992,6 +1993,14 @@ class _ProfileTab extends StatelessWidget {
         OutlinedButton(
           onPressed: authController.signOut,
           child: const Text('Sair da conta'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => showDeleteAccountDialog(context, authController),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          child: const Text('Excluir conta'),
         ),
       ],
     );

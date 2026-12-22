@@ -259,6 +259,14 @@ export const appRoutes: RouteObject[] = [
     },
   },
   {
+    path: '/excluir-conta',
+    errorElement: <RouteErrorPage />,
+    lazy: async () => {
+      const { DeleteAccountPage } = await import('@/public/delete-account-page');
+      return { Component: DeleteAccountPage };
+    },
+  },
+  {
     path: '/criar-conta',
     errorElement: <RouteErrorPage />,
     lazy: async () => {
