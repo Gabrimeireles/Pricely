@@ -166,6 +166,21 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # O APK leva minutos: nos PRs só compila quando o Android ou as dependências do app mudam.
+      - name: Detect Android build changes
+        id: android
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^mobile/(android/|pubspec\.(yaml|lock)$)'; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -178,5 +193,5 @@ jobs:
       - name: Test mobile
         run: flutter test
       - name: Build debug APK
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.android.outputs.build == 'true'
         run: flutter build apk --debug
