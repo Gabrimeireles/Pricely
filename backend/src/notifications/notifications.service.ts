@@ -22,12 +22,29 @@ import { PrismaService } from '../persistence/prisma.service';
 import { EMAIL_SENDER, type EmailSender } from './email/email-sender';
 import { confirmationEmail } from './email/email-templates';
 import { LogEmailSender } from './email/log-email-sender';
+import { encryptPushToken } from './push/push-token-cipher';
 
 type EmailUnsubscribeCategory =
   | 'all'
   | 'price_drop'
   | 'receipt_outcome'
   | 'optimization';
+
+// O que as rotas devolvem do aparelho: nunca o hash nem o token cifrado.
+const PUSH_DEVICE_PUBLIC_FIELDS = {
+  id: true,
+  platform: true,
+  provider: true,
+  deviceTokenTail: true,
+  appVersion: true,
+  locale: true,
+  timezone: true,
+  isActive: true,
+  revokedAt: true,
+  lastSeenAt: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.UserPushDeviceSelect;
 
 @Injectable()
 export class NotificationsService {
@@ -236,20 +253,7 @@ export class NotificationsService {
     return this.prisma.userPushDevice.findMany({
       where: { userId },
       orderBy: [{ isActive: 'desc' }, { lastSeenAt: 'desc' }],
-      select: {
-        id: true,
-        platform: true,
-        provider: true,
-        deviceTokenTail: true,
-        appVersion: true,
-        locale: true,
-        timezone: true,
-        isActive: true,
-        revokedAt: true,
-        lastSeenAt: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      select: PUSH_DEVICE_PUBLIC_FIELDS,
     });
   }
 
@@ -277,6 +281,7 @@ export class NotificationsService {
         platform: input.platform,
         deviceTokenHash: this.hashToken(deviceToken),
         deviceTokenTail: deviceToken.slice(-12),
+        deviceTokenCiphertext: encryptPushToken(deviceToken),
         provider: input.provider?.trim() || 'fcm',
         appVersion: input.appVersion,
         locale: input.locale,
@@ -289,6 +294,7 @@ export class NotificationsService {
         userId,
         platform: input.platform,
         deviceTokenTail: deviceToken.slice(-12),
+        deviceTokenCiphertext: encryptPushToken(deviceToken),
         provider: input.provider?.trim() || 'fcm',
         appVersion: input.appVersion,
         locale: input.locale,
@@ -297,6 +303,7 @@ export class NotificationsService {
         revokedAt: null,
         lastSeenAt: now,
       },
+      select: PUSH_DEVICE_PUBLIC_FIELDS,
     });
     await this.updatePreferences(userId, { pushEnabled: true });
     return device;
@@ -309,6 +316,19 @@ export class NotificationsService {
     if (!device) {
       throw new NotFoundException('Dispositivo de push nao encontrado');
     }
+    return this.deactivate(device);
+  }
+
+  // O FCM respondeu que o token não vale mais.
+  async deactivatePushDevice(deviceId: string) {
+    const device = await this.prisma.userPushDevice.findUnique({
+      where: { id: deviceId },
+    });
+    return device ? this.deactivate(device) : null;
+  }
+
+  private async deactivate(device: { id: string; userId: string }) {
+    const userId = device.userId;
 
     const updated = await this.prisma.userPushDevice.update({
       where: { id: device.id },
@@ -316,6 +336,7 @@ export class NotificationsService {
         isActive: false,
         revokedAt: new Date(),
       },
+      select: PUSH_DEVICE_PUBLIC_FIELDS,
     });
     const hasActiveDevice = await this.hasActivePushDevice(userId);
     if (!hasActiveDevice) {

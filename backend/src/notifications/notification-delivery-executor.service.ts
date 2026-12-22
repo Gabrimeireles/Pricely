@@ -12,6 +12,7 @@ import {
   type NotificationDeliveryProvider,
   type NotificationDeliveryRequest,
 } from './notification-delivery.provider';
+import { decryptPushToken } from './push/push-token-cipher';
 import { NotificationsService } from './notifications.service';
 
 type DeliveryAttemptWithTargets = UserNotificationDeliveryAttempt & {
@@ -187,6 +188,10 @@ export class NotificationDeliveryExecutorService {
     if (!attempt.pushDevice || !attempt.pushDevice.isActive) {
       return null;
     }
+    const pushToken = this.readPushToken(attempt.pushDevice.deviceTokenCiphertext);
+    if (!pushToken) {
+      return null;
+    }
     return {
       attemptId: attempt.id,
       channel: attempt.channel,
@@ -204,7 +209,20 @@ export class NotificationDeliveryExecutorService {
         resourceType: attempt.notification.resourceType,
         resourceId: attempt.notification.resourceId,
       },
+      push: { token: pushToken },
     };
+  }
+
+  // Aparelho registrado antes do token cifrado, ou cifrado com outro segredo: sem destino até o app registrar de novo.
+  private readPushToken(ciphertext: string | null) {
+    if (!ciphertext) {
+      return null;
+    }
+    try {
+      return decryptPushToken(ciphertext);
+    } catch {
+      return null;
+    }
   }
 
   private nextRetryAt(attemptCount: number) {

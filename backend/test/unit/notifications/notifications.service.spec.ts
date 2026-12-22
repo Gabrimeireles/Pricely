@@ -1,9 +1,11 @@
 import { NotificationsService } from '../../../src/notifications/notifications.service';
+import { decryptPushToken } from '../../../src/notifications/push/push-token-cipher';
 
 describe('NotificationsService', () => {
   // Links de descadastro são HMAC do id do destino com este segredo.
   beforeAll(() => {
     process.env.EMAIL_LINK_SECRET = 'test-email-link-secret';
+    process.env.PUSH_TOKEN_SECRET = 'test-push-token-secret';
   });
 
   it('respects category preferences before creating an in-app notification', async () => {
@@ -444,12 +446,34 @@ describe('NotificationsService', () => {
         revokedAt: null,
         lastSeenAt: expect.any(Date),
       }),
+      select: expect.any(Object),
     });
+    const call = prisma.userPushDevice.upsert.mock.calls[0][0];
+    // Guarda o token cifrado para o envio, e a resposta da rota não leva nem ele nem o hash.
+    expect(decryptPushToken(call.create.deviceTokenCiphertext)).toBe(
+      'push-token-value-1234567890',
+    );
+    expect(call.update.deviceTokenCiphertext).toEqual(expect.any(String));
+    expect(Object.keys(call.select)).not.toContain('deviceTokenCiphertext');
+    expect(Object.keys(call.select)).not.toContain('deviceTokenHash');
     expect(prisma.userNotificationPreference.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         update: expect.objectContaining({ pushEnabled: true }),
       }),
     );
+  });
+
+  it('ignores a deactivation for a device that no longer exists', async () => {
+    const prisma = {
+      userPushDevice: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        update: jest.fn(),
+      },
+    } as any;
+    const service = new NotificationsService(prisma);
+
+    await expect(service.deactivatePushDevice('apagado')).resolves.toBeNull();
+    expect(prisma.userPushDevice.update).not.toHaveBeenCalled();
   });
 
   it('revokes push devices and disables push when no active device remains', async () => {
@@ -479,6 +503,7 @@ describe('NotificationsService', () => {
         isActive: false,
         revokedAt: expect.any(Date),
       },
+      select: expect.not.objectContaining({ deviceTokenCiphertext: true }),
     });
     expect(prisma.userNotificationPreference.upsert).toHaveBeenCalledWith(
       expect.objectContaining({

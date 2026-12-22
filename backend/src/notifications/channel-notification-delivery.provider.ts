@@ -8,13 +8,13 @@ import {
   type NotificationDeliveryResult,
 } from './notification-delivery.provider';
 import { NotificationsService } from './notifications.service';
-import { SandboxNotificationDeliveryProvider } from './sandbox-notification-delivery.provider';
+import { PUSH_SENDER, type PushSender } from './push/push-sender';
 
-// E-mail sai pelo EmailSender; push segue no sandbox até existir provider de push.
+// E-mail sai pelo EmailSender, push pelo PushSender.
 @Injectable()
 export class ChannelNotificationDeliveryProvider implements NotificationDeliveryProvider {
   constructor(
-    private readonly sandbox: SandboxNotificationDeliveryProvider,
+    @Inject(PUSH_SENDER) private readonly pushSender: PushSender,
     @Inject(EMAIL_SENDER) private readonly emailSender: EmailSender,
     private readonly notificationsService: NotificationsService,
   ) {}
@@ -22,8 +22,8 @@ export class ChannelNotificationDeliveryProvider implements NotificationDelivery
   async deliver(
     request: NotificationDeliveryRequest,
   ): Promise<NotificationDeliveryResult> {
-    if (request.channel !== 'email') {
-      return this.sandbox.deliver(request);
+    if (request.channel === 'push') {
+      return this.deliverPush(request);
     }
     if (!request.email) {
       return { failureReason: 'email_recipient_missing', retryable: false };
@@ -39,6 +39,35 @@ export class ChannelNotificationDeliveryProvider implements NotificationDelivery
         appUrl: this.notificationsService.webAppUrl(),
       }),
     });
+    return sent.failureReason
+      ? { failureReason: sent.failureReason, retryable: sent.retryable }
+      : { providerMessageId: sent.id };
+  }
+
+  private async deliverPush(
+    request: NotificationDeliveryRequest,
+  ): Promise<NotificationDeliveryResult> {
+    if (!request.push) {
+      return { failureReason: 'push_token_missing', retryable: false };
+    }
+    // O FCM só aceita valores string em data.
+    const data: Record<string, string> = {};
+    for (const [key, value] of Object.entries(request.metadata ?? {})) {
+      if (typeof value === 'string') {
+        data[key] = value;
+      }
+    }
+    const sent = await this.pushSender.send({
+      token: request.push.token,
+      title: request.title,
+      body: request.message,
+      data,
+    });
+    if (sent.invalidToken) {
+      await this.notificationsService.deactivatePushDevice(
+        request.destination.id,
+      );
+    }
     return sent.failureReason
       ? { failureReason: sent.failureReason, retryable: sent.retryable }
       : { providerMessageId: sent.id };

@@ -115,6 +115,23 @@ Exemplo de override para dispositivo fisico ou host alternativo:
 flutter run --dart-define=PRICELY_API_BASE_URL=http://192.168.0.10:3000
 ```
 
+Push (Firebase Cloud Messaging) só liga quando o build traz a configuração do app no
+Firebase; sem ela o app funciona normal e não pede permissão de notificação. Nada disso
+fica em arquivo no repositório:
+
+```bash
+flutter run \
+  --dart-define=FIREBASE_API_KEY=... \
+  --dart-define=FIREBASE_PROJECT_ID=... \
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=... \
+  --dart-define=FIREBASE_ANDROID_APP_ID=... \
+  --dart-define=FIREBASE_IOS_APP_ID=...
+```
+
+O identificador do app é `dev.grmeireles.pricely` (Android e iOS). No iOS, o push ainda
+precisa da capability "Push Notifications" no Xcode (com a conta Apple) e da chave APNs
+enviada ao projeto Firebase.
+
 ## Notas
 
 - Os valores de ambiente devem continuar local-first, salvo quando uma task pedir algo

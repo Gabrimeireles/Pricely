@@ -244,17 +244,15 @@ describe('envio de e-mail', () => {
     };
 
     function provider(send = jest.fn().mockResolvedValue({ id: 'email-1' })) {
-      const sandbox = {
-        deliver: jest
-          .fn()
-          .mockResolvedValue({ providerMessageId: 'sandbox-push' }),
+      const pushSender = {
+        send: jest.fn().mockResolvedValue({ id: 'push-1' }),
       };
       const notifications = { webAppUrl: () => 'https://app.pricely.test' };
       return {
         send,
-        sandbox,
+        pushSender,
         provider: new ChannelNotificationDeliveryProvider(
-          sandbox as any,
+          pushSender,
           { send },
           notifications as any,
         ),
@@ -262,7 +260,7 @@ describe('envio de e-mail', () => {
     }
 
     it('sends email attempts through the email sender with the unsubscribe link', async () => {
-      const { send, sandbox, provider: p } = provider();
+      const { send, pushSender, provider: p } = provider();
 
       const result = await p.deliver({
         ...request,
@@ -274,7 +272,7 @@ describe('envio de e-mail', () => {
       });
 
       expect(result).toEqual({ providerMessageId: 'email-1' });
-      expect(sandbox.deliver).not.toHaveBeenCalled();
+      expect(pushSender.send).not.toHaveBeenCalled();
       const sent = send.mock.calls[0][0];
       expect(sent).toEqual(
         expect.objectContaining({
@@ -307,12 +305,16 @@ describe('envio de e-mail', () => {
       ).resolves.toEqual({ failureReason: 'resend_http_429', retryable: true });
     });
 
-    it('keeps push on the sandbox', async () => {
-      const { send, sandbox, provider: p } = provider();
+    it('sends push through the push sender, never the email sender', async () => {
+      const { send, pushSender, provider: p } = provider();
 
-      await p.deliver({ ...request, channel: 'push' });
+      await p.deliver({
+        ...request,
+        channel: 'push',
+        push: { token: 'fcm-token' },
+      });
 
-      expect(sandbox.deliver).toHaveBeenCalled();
+      expect(pushSender.send).toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
     });
   });
