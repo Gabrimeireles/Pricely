@@ -36,7 +36,11 @@ export class ReceiptWorkerService implements OnModuleInit, OnModuleDestroy {
         this.logger.log(
           `Starting receipt job ${job.id} for record ${job.data.receiptRecordId} attempt ${job.attemptsMade + 1}`,
         );
-        await this.processingJobsService.markRunning(job.data.processingJobId);
+        if (!(await this.processingJobsService.markRunning(job.data.processingJobId))) {
+          // Job apagado com a conta: a nota também foi, não há o que processar.
+          this.logger.warn(`Skipping receipt job ${job.id}: processing job no longer exists`);
+          return;
+        }
         await this.receiptIngestionProcessor.process(job.data.receiptRecordId);
       },
       {

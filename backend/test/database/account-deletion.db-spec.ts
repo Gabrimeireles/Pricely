@@ -25,6 +25,7 @@ const productId = randomUUID();
 const variantId = randomUUID();
 const offerId = randomUUID();
 const userIds: string[] = [];
+const jobIds: string[] = [];
 
 async function seedUser(role: 'customer' | 'admin') {
   const user = await prisma.userAccount.create({
@@ -77,6 +78,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await prisma.productOffer.deleteMany({ where: { id: offerId } });
   await prisma.userAccount.deleteMany({ where: { id: { in: userIds } } });
+  await prisma.processingJob.deleteMany({ where: { id: { in: jobIds } } });
   await prisma.productVariant.deleteMany({ where: { id: variantId } });
   await prisma.catalogProduct.deleteMany({ where: { id: productId } });
   await prisma.establishment.deleteMany({ where: { id: storeId } });
@@ -107,8 +109,30 @@ it('apaga a conta e tudo que é dela, mantendo a oferta da nota sem o vínculo',
       deviceTokenTail: 'abcd',
     },
   });
+  const job = await prisma.processingJob.create({
+    data: {
+      queueName: 'receipt-processing',
+      jobType: 'receipt_processing',
+      resourceType: 'receipt_record',
+      resourceId: randomUUID(),
+    },
+  });
+  const otherJob = await prisma.processingJob.create({
+    data: {
+      queueName: 'receipt-processing',
+      jobType: 'receipt_processing',
+      resourceType: 'receipt_record',
+      resourceId: randomUUID(),
+    },
+  });
+  jobIds.push(job.id, otherJob.id);
   const receipt = await prisma.receiptRecord.create({
-    data: { userId, sourceType: 'qr_code_url', establishmentId: storeId },
+    data: {
+      userId,
+      sourceType: 'qr_code_url',
+      establishmentId: storeId,
+      jobId: job.id,
+    },
   });
   await prisma.productOffer.create({
     data: {
@@ -147,6 +171,13 @@ it('apaga a conta e tudo que é dela, mantendo a oferta da nota sem o vínculo',
     where: { id: offerId },
   });
   expect(offer?.receiptRecordId).toBeNull();
+  // O job da nota sai junto; job sem ligação com a conta fica.
+  expect(
+    await prisma.processingJob.findUnique({ where: { id: job.id } }),
+  ).toBeNull();
+  expect(
+    await prisma.processingJob.findUnique({ where: { id: otherJob.id } }),
+  ).not.toBeNull();
 });
 
 it('recusa senha errada e conta de administrador sem apagar nada', async () => {

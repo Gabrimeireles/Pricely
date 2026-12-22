@@ -51,7 +51,11 @@ export class OptimizationWorkerService
         this.logger.log(
           `Starting optimization job ${job.id} for run ${job.data.optimizationRunId} attempt ${job.attemptsMade + 1}`,
         );
-        await this.processingJobsService.markRunning(job.data.processingJobId);
+        if (!(await this.processingJobsService.markRunning(job.data.processingJobId))) {
+          // Job apagado com a conta: a otimização também foi, não há o que processar.
+          this.logger.warn(`Skipping optimization job ${job.id}: processing job no longer exists`);
+          return;
+        }
         await this.prisma.optimizationRun.update({
           where: {
             id: job.data.optimizationRunId,
@@ -92,7 +96,8 @@ export class OptimizationWorkerService
           job.data.processingJobId,
           message,
         );
-        await this.prisma.optimizationRun.update({
+        // updateMany: a otimização pode ter sido apagada com a conta durante o processamento.
+        await this.prisma.optimizationRun.updateMany({
           where: {
             id: job.data.optimizationRunId,
           },
@@ -116,7 +121,7 @@ export class OptimizationWorkerService
           userId: true,
         },
       });
-      await this.prisma.optimizationRun.update({
+      await this.prisma.optimizationRun.updateMany({
         where: {
           id: job.data.optimizationRunId,
         },

@@ -52,7 +52,7 @@ describe('OptimizationWorkerService', () => {
           id: 'run-1',
           userId: 'user-1',
         }),
-        update: jest.fn().mockResolvedValue(undefined),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     };
     const entitlementsService = {
@@ -91,7 +91,7 @@ describe('OptimizationWorkerService', () => {
       'processing-1',
       'temporary',
     );
-    expect(prisma.optimizationRun.update).toHaveBeenCalledWith({
+    expect(prisma.optimizationRun.updateMany).toHaveBeenCalledWith({
       where: { id: 'run-1' },
       data: { status: 'queued' },
     });
@@ -105,7 +105,7 @@ describe('OptimizationWorkerService', () => {
       'processing-1',
       'fatal',
     );
-    expect(prisma.optimizationRun.update).toHaveBeenCalledWith({
+    expect(prisma.optimizationRun.updateMany).toHaveBeenCalledWith({
       where: { id: 'run-1' },
       data: { status: 'failed', summary: 'fatal' },
     });
@@ -118,7 +118,7 @@ describe('OptimizationWorkerService', () => {
 
   it('marks running and completed transitions around worker execution', async () => {
     const processingJobsService = {
-      markRunning: jest.fn().mockResolvedValue(undefined),
+      markRunning: jest.fn().mockResolvedValue(true),
       markCompleted: jest.fn().mockResolvedValue(undefined),
       markRetrying: jest.fn(),
       markFailed: jest.fn(),
@@ -166,5 +166,39 @@ describe('OptimizationWorkerService', () => {
 
     await worker.handlers.get('completed')(job);
     expect(processingJobsService.markCompleted).toHaveBeenCalledWith('processing-2');
+  });
+
+  it('pula o job apagado com a conta, sem tocar na otimização', async () => {
+    const processingJobsService = {
+      markRunning: jest.fn().mockResolvedValue(false),
+      markCompleted: jest.fn(),
+      markRetrying: jest.fn(),
+      markFailed: jest.fn(),
+    };
+    const prisma = { optimizationRun: { update: jest.fn() } };
+    const optimizationRunProcessor = { process: jest.fn() };
+    const service = new OptimizationWorkerService(
+      {} as never,
+      prisma as never,
+      { refundOptimizationToken: jest.fn() } as never,
+      processingJobsService as never,
+      optimizationRunProcessor as never,
+    );
+    service.onModuleInit();
+    const worker = bullmq.__workers[0];
+
+    await worker.processor({
+      id: 'bull-3',
+      attemptsMade: 0,
+      opts: { attempts: 3 },
+      data: {
+        shoppingListId: 'list-3',
+        processingJobId: 'gone',
+        optimizationRunId: 'run-3',
+      },
+    });
+
+    expect(prisma.optimizationRun.update).not.toHaveBeenCalled();
+    expect(optimizationRunProcessor.process).not.toHaveBeenCalled();
   });
 });
