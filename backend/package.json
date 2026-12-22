@@ -17,12 +17,13 @@
     "db:restore:drill": "node prisma/database-restore-drill.js",
     "db:seed": "node prisma/seed.js",
     "db:studio": "prisma studio",
-    "lint": "eslint \"src/**/*.ts\"",
-    "format": "prettier --write \"src/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\" \"scripts/**/*.mjs\"",
+    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.mjs\"",
     "test": "jest --passWithNoTests",
     "test:db": "jest --testRegex \"test/database/.*\\\\.db-spec\\\\.ts$\"",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "perf:bench": "node scripts/perf/bench-offers.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
