@@ -237,9 +237,11 @@ function jobResourceTitle(job: AdminProcessingJobResponse) {
     return `Otimização ${optimizationModeLabel(job.optimizationRun.mode)}`;
   }
 
-  // Sem recurso vinculado: ele foi apagado (conta ou nota excluída), não está "em processamento".
+  // Sem recurso vinculado: job ainda ativo acabou de ser criado e o vínculo vem logo depois;
+  // job encerrado perdeu o recurso (conta ou nota excluída).
   const label = JOB_RESOURCE_LABELS[job.resourceType] ?? job.resourceType.replace(/_/g, ' ');
-  return `${label}: recurso apagado`;
+  const active = ['queued', 'running', 'retrying'].includes(job.status);
+  return active ? `${label}: aguardando vínculo` : `${label}: recurso apagado`;
 }
 
 function jobOwnerLabel(job: AdminProcessingJobResponse) {
