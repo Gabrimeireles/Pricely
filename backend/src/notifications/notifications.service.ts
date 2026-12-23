@@ -177,7 +177,7 @@ export class NotificationsService {
     if (sent.failureReason) {
       // O destino fica pendente: "Reenviar" gera outro link.
       throw new ServiceUnavailableException(
-        'Nao foi possivel enviar o e-mail de confirmacao',
+        'Não foi possível enviar o e-mail de confirmação',
       );
     }
 

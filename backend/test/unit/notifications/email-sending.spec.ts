@@ -187,7 +187,10 @@ describe('envio de e-mail', () => {
 
       await expect(
         service.requestEmailDestination('user-1', 'ana@exemplo.com'),
-      ).rejects.toMatchObject({ status: 503 });
+      ).rejects.toMatchObject({
+        status: 503,
+        message: 'Não foi possível enviar o e-mail de confirmação',
+      });
       expect(
         prisma.userEmailNotificationDestination.create,
       ).toHaveBeenCalledWith({

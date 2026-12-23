@@ -763,6 +763,60 @@ describe('Admin dashboard pages', () => {
     expect(screen.queryByText('Resumo do thinking')).toBeNull();
   });
 
+  it('names a job whose resource was deleted instead of calling it "em processamento"', async () => {
+    fetchAdminProcessingJobDetail.mockResolvedValue({
+      id: 'job-orphan',
+      queueName: 'receipt-processing',
+      jobType: 'receipt_processing',
+      resourceType: 'receipt_record',
+      resourceId: 'receipt-gone',
+      status: 'failed',
+      attemptCount: 3,
+      failureReason: 'nota apagada',
+      createdAt: '2026-05-10T04:00:00.000Z',
+      updatedAt: '2026-05-10T04:03:00.000Z',
+      finishedAt: null,
+      owner: null,
+      shoppingList: null,
+      optimizationRun: null,
+      receiptRecord: null,
+    });
+
+    renderWithQuery(<AdminQueueDetailPage />);
+
+    expect(
+      (await screen.findAllByText('Nota fiscal: recurso apagado')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/em processamento/)).toBeNull();
+  });
+
+  it('does not call a just-created queued job without its resource "apagado"', async () => {
+    fetchAdminProcessingJobDetail.mockResolvedValue({
+      id: 'job-new',
+      queueName: 'optimization',
+      jobType: 'optimization',
+      resourceType: 'shopping_list',
+      resourceId: 'list-1',
+      status: 'queued',
+      attemptCount: 0,
+      failureReason: null,
+      createdAt: '2026-05-10T04:00:00.000Z',
+      updatedAt: '2026-05-10T04:00:00.000Z',
+      finishedAt: null,
+      owner: null,
+      shoppingList: null,
+      optimizationRun: null,
+      receiptRecord: null,
+    });
+
+    renderWithQuery(<AdminQueueDetailPage />);
+
+    expect(
+      (await screen.findAllByText('Lista: aguardando vínculo')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/recurso apagado/)).toBeNull();
+  });
+
   it('renders catalog search, collapsed variants, and offer variant images', async () => {
     fetchAdminProducts.mockResolvedValue([
       {

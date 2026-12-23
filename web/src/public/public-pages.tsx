@@ -493,7 +493,7 @@ function RequireAuthentication({
                 {
                   icon: ReceiptTextIcon,
                   title: 'Notas fiscais',
-                  status: 'Aguardando revisao',
+                  status: 'Aguardando revisão',
                 },
                 {
                   icon: TagsIcon,

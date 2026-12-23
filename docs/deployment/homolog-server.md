@@ -77,6 +77,11 @@ JSON) with permission to send messages. Without it push behaves like e-mail with
 encrypted with `PUSH_TOKEN_SECRET` (or `JWT_ACCESS_SECRET`); changing it leaves devices
 without a target until the app opens again and re-registers.
 
+Session cookie: with `NODE_ENV=production` the refresh cookie is `Secure`. Browsers drop
+`Secure` cookies on `http://`, so a production build served over plain HTTP on the LAN (the
+local homolog) loses the session on every reload. Only there, set `AUTH_COOKIE_SECURE=false`.
+Never set it on this server: it is served over HTTPS.
+
 Do not put CPF, receipt personal data, or local developer-only secrets in this file.
 
 Optional secrets:
