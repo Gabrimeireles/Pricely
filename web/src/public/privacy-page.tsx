@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-// shortcut: vazio até existir a caixa de contato; preencher antes de publicar o app na loja.
-export const PRIVACY_CONTACT_EMAIL = '';
+export const PRIVACY_CONTACT_EMAIL = 'grmeireles.dev@gmail.com';
 
 const UPDATED_AT = '22 de dezembro de 2026';
 
