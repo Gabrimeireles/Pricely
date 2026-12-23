@@ -59,8 +59,8 @@ mensagem explicando o que falta; `flutter run` e os builds de debug não precisa
 ## Ficha da loja
 
 - Política de privacidade: `https://pricely.grmeireles.dev/privacidade`.
-  Antes do primeiro envio, preencha `PRIVACY_CONTACT_EMAIL` em `web/src/public/privacy-page.tsx`
-  e revise o texto: ele foi escrito a partir do código e não passou por revisão jurídica.
+  O contato é `PRIVACY_CONTACT_EMAIL` em `web/src/public/privacy-page.tsx`. Revise o texto antes
+  do primeiro envio: ele foi escrito a partir do código e não passou por revisão jurídica.
 - Exclusão de conta: a Play Store exige que o app e uma página web permitam apagar a conta
   (issue própria).
 - Permissões declaradas: localização aproximada e precisa (lojas e preços perto de você),
