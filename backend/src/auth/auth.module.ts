@@ -6,10 +6,7 @@ import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
-
-function resolveJwtSecret(): string {
-  return process.env.JWT_ACCESS_SECRET ?? 'changeme-local-secret';
-}
+import { resolveJwtSecret } from './jwt-secret';
 
 import { PasswordAttemptLimiter } from './password-attempt-limiter';
 
