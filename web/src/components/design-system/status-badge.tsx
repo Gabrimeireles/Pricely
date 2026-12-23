@@ -57,7 +57,7 @@ type StatusBadgePreset = {
 const statusPresets = {
   city: {
     active: { icon: CheckCircle2Icon, label: 'Cidade ativa', tone: 'location' },
-    activating: { icon: Clock3Icon, label: 'Em ativacao', tone: 'warning' },
+    activating: { icon: Clock3Icon, label: 'Em ativação', tone: 'warning' },
     collecting_data: { icon: InfoIcon, label: 'Coletando dados', tone: 'neutral' },
     hidden: { icon: CircleIcon, label: 'Oculta', tone: 'neutral' },
   },
@@ -79,7 +79,7 @@ const statusPresets = {
   },
   receipt: {
     accepted: { icon: CheckCircle2Icon, label: 'Aceita', tone: 'savings' },
-    pending_review: { icon: Clock3Icon, label: 'Aguardando revisao', tone: 'warning' },
+    pending_review: { icon: Clock3Icon, label: 'Aguardando revisão', tone: 'warning' },
     duplicate: { icon: AlertTriangleIcon, label: 'Duplicada', tone: 'warning' },
     quarantined: { icon: AlertTriangleIcon, label: 'Em quarentena', tone: 'warning' },
     rejected: { icon: XCircleIcon, label: 'Rejeitada', tone: 'critical' },

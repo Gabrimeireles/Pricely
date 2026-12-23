@@ -75,6 +75,7 @@ export function CityDialog({
               <button
                 key={c.id}
                 type="button"
+                aria-current={selected ? 'true' : undefined}
                 disabled={disabled}
                 onClick={() => {
                   onPick(c);
@@ -94,10 +95,15 @@ export function CityDialog({
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{c.name}</div>
                   <div className="text-[13px] text-muted-foreground">
-                    {disabled ? 'Em ativação · sem lojas ainda' : `${c.stores} lojas ativas`}
+                    {disabled
+                      ? 'Em ativação · sem lojas ainda'
+                      : c.stores === 0
+                        ? 'Sem lojas cadastradas ainda'
+                        : `${c.stores} lojas ativas`}
                   </div>
                 </div>
-                <StatusBadge family="city" status={c.status} />
+                {/* "Cidade ativa" em toda linha parecia "a escolhida": o selo só marca exceções. */}
+                {c.status !== 'active' ? <StatusBadge family="city" status={c.status} /> : null}
                 {selected ? <CheckCircle2Icon className="size-5 text-primary" /> : null}
               </button>
             );

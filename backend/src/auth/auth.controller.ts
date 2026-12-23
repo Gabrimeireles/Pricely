@@ -21,6 +21,14 @@ import { CurrentUser } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { type JwtUserPayload } from './auth.types';
 
+// O cookie é Secure em produção. AUTH_COOKIE_SECURE=false só para produção servida em HTTP na rede
+// local (homolog local): o navegador descarta cookie Secure em http:// e a sessão some ao recarregar.
+export function refreshCookieSecure(): boolean {
+  if (process.env.AUTH_COOKIE_SECURE === 'false') return false;
+  if (process.env.AUTH_COOKIE_SECURE === 'true') return true;
+  return process.env.NODE_ENV === 'production';
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -119,7 +127,7 @@ export class AuthController {
   private setRefreshCookie(response: Response, refreshToken: string) {
     response.cookie('pricely_refresh', refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: refreshCookieSecure(),
       sameSite: 'lax',
       path: '/auth',
       maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -129,7 +137,7 @@ export class AuthController {
   private clearRefreshCookie(response: Response) {
     response.clearCookie('pricely_refresh', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: refreshCookieSecure(),
       sameSite: 'lax',
       path: '/auth',
     });

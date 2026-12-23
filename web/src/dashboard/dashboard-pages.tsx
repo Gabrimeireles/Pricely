@@ -217,20 +217,29 @@ function formatAdminOfferSaveError(error: unknown) {
   return fallback;
 }
 
+const JOB_RESOURCE_LABELS: Record<string, string> = {
+  receipt_record: 'Nota fiscal',
+  shopping_list: 'Lista',
+  optimization_run: 'Otimização',
+  product_offer: 'Oferta',
+};
+
 function jobResourceTitle(job: AdminProcessingJobResponse) {
   if (job.shoppingList) {
     return `Lista: ${job.shoppingList.name}`;
   }
 
   if (job.receiptRecord) {
-    return `Nota fiscal: ${job.receiptRecord.storeName ?? 'loja nao identificada'}`;
+    return `Nota fiscal: ${job.receiptRecord.storeName ?? 'loja não identificada'}`;
   }
 
   if (job.optimizationRun) {
-    return `Otimizacao ${optimizationModeLabel(job.optimizationRun.mode)}`;
+    return `Otimização ${optimizationModeLabel(job.optimizationRun.mode)}`;
   }
 
-  return `${job.resourceType.replace(/_/g, ' ')} em processamento`;
+  // Sem recurso vinculado: ele foi apagado (conta ou nota excluída), não está "em processamento".
+  const label = JOB_RESOURCE_LABELS[job.resourceType] ?? job.resourceType.replace(/_/g, ' ');
+  return `${label}: recurso apagado`;
 }
 
 function jobOwnerLabel(job: AdminProcessingJobResponse) {
