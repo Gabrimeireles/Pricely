@@ -98,10 +98,9 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* stats */}
-        <div className={`grid gap-3.5 ${latestList ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1'}`}>
-          {latestList && (
-            <>
+        {/* stats: só com lista ativa; as lojas por perto já aparecem no cartão do mapa */}
+        {latestList && (
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <StatCard
                 icon={<ListChecksIcon />}
                 label="Itens na lista"
@@ -115,16 +114,8 @@ export function HomePage() {
                 value={latestList.latestOptimizationStatus === 'completed' ? 'Otimizada' : 'Pendente'}
                 delta={latestList.latestOptimizationStatus === 'completed' ? 'pronta' : undefined}
               />
-            </>
-          )}
-          <StatCard
-            icon={<StoreIcon />}
-            label="Lojas no raio"
-            value={String(storeCount)}
-            sub={`em ${radius} km`}
-            deltaTone="neutral"
-          />
-        </div>
+          </div>
+        )}
 
         {/* list + coverage */}
         <div className="grid gap-4 md:grid-cols-2">
@@ -179,7 +170,7 @@ export function HomePage() {
               </span>
               <div className="flex-1">
                 <div className="text-[12.5px] text-muted-foreground">Lojas perto de você</div>
-                <div className="font-heading text-[17px] font-bold">{storeCount} lojas no raio</div>
+                <div className="font-heading text-[17px] font-bold">{storeCount} {storeCount === 1 ? 'loja' : 'lojas'} em até {radius} km</div>
               </div>
               <StatusBadge tone="location">Até {radius} km</StatusBadge>
             </div>

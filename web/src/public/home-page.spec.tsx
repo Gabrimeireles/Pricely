@@ -41,7 +41,8 @@ describe('HomePage', () => {
     renderHome();
     expect(screen.queryByText('—')).toBeNull();
     expect(screen.queryByText('Itens na lista')).toBeNull();
-    expect(screen.getByText('Lojas no raio')).toBeTruthy();
+    expect(screen.queryByText('Lojas no raio')).toBeNull();
+    expect(screen.getByText(/lojas? em até 5 km/)).toBeTruthy();
   });
 
   it('usa o título "Lojas perto de você"', () => {
