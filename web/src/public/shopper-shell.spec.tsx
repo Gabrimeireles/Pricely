@@ -8,7 +8,7 @@ import { profileSnapshot } from '@/app/mock-data';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { ThemeProvider } from '@/app/theme-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { resetPricely } from '@/test/pricely-mock';
+import { pricely, resetPricely } from '@/test/pricely-mock';
 import { TestQueryProvider } from '@/test/query-client';
 
 import type * as Api from '@/app/api';
@@ -87,6 +87,36 @@ describe('ShopperShell', () => {
     });
     renderShellAt('/');
     expect(screen.getByText('Escolha sua cidade')).toBeTruthy();
+  });
+
+  it('welcomes a new shopper with a single dialog and keeps location available in the header', () => {
+    sessionStorage.removeItem('pricely_dismissed_loc_city');
+    const firstCity = pricely.cities[0];
+    resetPricely({
+      isAuthenticated: true,
+      isBootstrapping: false,
+      cityId: null,
+      locationPreferencesLoaded: true,
+    });
+    renderShellAt('/');
+    expect(screen.getByText('Escolha sua cidade')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(firstCity.name) }));
+    resetPricely({
+      isAuthenticated: true,
+      isBootstrapping: false,
+      cityId: firstCity.id,
+      locationPreferencesLoaded: true,
+    });
+    // Remonta com a cidade já salva: o aviso de localização não deve voltar a abrir.
+    cleanup();
+    renderShellAt('/');
+
+    expect(screen.queryByText('Escolha sua cidade')).toBeNull();
+    expect(screen.queryByText('Encontrar lojas próximas')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar localização' }));
+    expect(screen.getByText('Encontrar lojas próximas')).toBeTruthy();
   });
 
   it('does not ask for a city once one is set', () => {
