@@ -540,6 +540,11 @@ export function ShopperShell() {
     try { return sessionStorage.getItem('pricely_dismissed_loc_city'); } catch { return null; }
   });
 
+  function rememberLocationDismissed(forCityId: string) {
+    setDismissedForCity(forCityId);
+    try { sessionStorage.setItem('pricely_dismissed_loc_city', forCityId); } catch { /* ignore */ }
+  }
+
   // Diálogos abrem quando a condição passa a valer (abrir de novo depende de ela cair e voltar).
   const shouldPromptCity = !isBootstrapping && isAuthenticated && !cityId && cities.length > 0;
   const [promptedCity, setPromptedCity] = useState(false);
@@ -564,9 +569,12 @@ export function ShopperShell() {
       coverageRadiusKm: activeLocation?.coverageRadiusKm ?? radius,
     });
 
+  // Boas-vindas em um único diálogo: quem escolhe a primeira cidade não recebe o prompt de localização em seguida.
+  // A localização continua disponível depois pelo "Adicionar localização" do cabeçalho.
   const handleCityPick = useCallback((c: City) => {
+    if (!cityId) rememberLocationDismissed(c.id);
     void setCityId(c.id);
-  }, [setCityId]);
+  }, [cityId, setCityId]);
 
   const handleRadiusChange = useCallback((km: number) => {
     setRadius(km);
@@ -621,10 +629,7 @@ export function ShopperShell() {
   function dismissLocationPrompt() {
     setLocationPromptOpen(false);
     setCepMode(false);
-    if (cityId) {
-      setDismissedForCity(cityId);
-      try { sessionStorage.setItem('pricely_dismissed_loc_city', cityId); } catch { /* ignore */ }
-    }
+    if (cityId) rememberLocationDismissed(cityId);
   }
 
   const cityItems = cities.map(regionToCity);
