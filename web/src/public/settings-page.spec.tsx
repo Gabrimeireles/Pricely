@@ -99,6 +99,15 @@ describe('SettingsPage notification channels', () => {
     vi.clearAllMocks();
   });
 
+  it('dá nome acessível ao interruptor de ocultar valores e rotula o mapa', async () => {
+    renderPage();
+    expect(
+      await screen.findByRole('switch', { name: 'Ocultar valores' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Ver mapa/ })).toBeTruthy();
+    expect(screen.queryByText('Protegidos')).toBeNull();
+  });
+
   it('saves the quiet hours window and timezone chosen by the shopper', async () => {
     renderPage();
     await waitFor(() =>

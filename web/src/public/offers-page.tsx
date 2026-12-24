@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 import { useRegionOffers } from '@/app/queries';
 import type { Offer } from '@/app/shopper-data';
 
-import { OfferCard } from '@/components/shopper/offer-card';
+import { hasSavings, OfferCard, trustLabel } from '@/components/shopper/offer-card';
 import { PageHead } from '@/components/shopper/section';
 import { useLocationCtx } from './shopper-shell';
 
@@ -44,7 +44,7 @@ function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) 
             <div className="text-[13.5px] text-muted-foreground">{offer.pack}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <StatusBadge family="trust" status={offer.trust}>
-                {offer.trust === 'high' ? 'Alta' : offer.trust === 'medium' ? 'Média' : 'Baixa'} confiança {offer.score}
+                {trustLabel(offer.trust)}
               </StatusBadge>
               <StatusBadge tone="savings" icon={CheckCircle2Icon}>Validado</StatusBadge>
             </div>
@@ -54,7 +54,7 @@ function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) 
         <div className="grid grid-cols-2 gap-3">
           {([
             ['Preço', offer.price, 'text-primary'],
-            ['Economia', offer.save || '—', 'text-[var(--ds-savings)]'],
+            ['Economia', hasSavings(offer.save) ? offer.save : '—', 'text-[var(--ds-savings)]'],
             ['Loja', offer.store, 'text-foreground'],
             ['Bairro', offer.distance, 'text-foreground'],
           ] as const).map(([k, v, c]) => (

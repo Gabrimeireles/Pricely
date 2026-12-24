@@ -32,14 +32,14 @@ export function RadiusSelect({
 }) {
   return (
     <Select value={String(radius)} onValueChange={(v) => onChange(Number(v))}>
-      <SelectTrigger className="h-[42px] gap-1.5 rounded-xl" aria-label="Raio de busca">
+      <SelectTrigger className="h-[42px] gap-1.5 rounded-xl" aria-label="Distância das lojas">
         <MapPinIcon className="size-4 text-[var(--ds-location)]" />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {RADII.map((r) => (
           <SelectItem key={r} value={String(r)}>
-            Raio {r} km
+            Até {r} km
           </SelectItem>
         ))}
       </SelectContent>
@@ -142,16 +142,16 @@ export function CoverageDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl rounded-3xl">
         <DialogHeader>
-          <DialogTitle className="font-heading text-lg">Cobertura — {city.name}</DialogTitle>
+          <DialogTitle className="font-heading text-lg">Lojas perto de você — {city.name}</DialogTitle>
           <DialogDescription>
-            {storeCount} loja{storeCount !== 1 ? 's' : ''} ativa{storeCount !== 1 ? 's' : ''} no raio de {radius} km
+            {storeCount} loja{storeCount !== 1 ? 's' : ''} ativa{storeCount !== 1 ? 's' : ''} em até {radius} km
           </DialogDescription>
         </DialogHeader>
         <StoreMap height={420} center={mapCenter} radiusKm={radius} establishments={establishments} />
         <div className="grid grid-cols-2 gap-3">
           {([
-            ['Lojas no raio', `${storeCount} loja${storeCount !== 1 ? 's' : ''}`, 'text-[var(--ds-location)]'],
-            ['Raio atual', `${radius} km`, 'text-foreground'],
+            ['Lojas por perto', `${storeCount} loja${storeCount !== 1 ? 's' : ''}`, 'text-[var(--ds-location)]'],
+            ['Distância escolhida', `${radius} km`, 'text-foreground'],
           ] as const).map(([k, v, c]) => (
             <Card key={k} className="rounded-2xl p-3.5">
               <div className="text-xs text-muted-foreground">{k}</div>

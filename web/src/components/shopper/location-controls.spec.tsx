@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { City } from '@/app/shopper-data';
 
-import { CityDialog } from './location-controls';
+import { CityDialog, RadiusSelect } from './location-controls';
 
 const cities: City[] = [
   {
@@ -63,5 +63,13 @@ describe('CityDialog', () => {
     expect(
       within(row('Belo Horizonte · MG')).getByText('Em ativação'),
     ).toBeTruthy();
+  });
+});
+
+describe('RadiusSelect', () => {
+  it('usa linguagem de comprador no gatilho', () => {
+    render(<RadiusSelect radius={5} onChange={() => {}} />);
+    const trigger = screen.getByRole('combobox', { name: 'Distância das lojas' });
+    expect(trigger.textContent).toContain('Até 5 km');
   });
 });

@@ -173,9 +173,9 @@ export function SettingsPage() {
           <Row label="Cidade ativa" desc={city.name}>
             <Button variant="outline" onClick={openCity}>Trocar</Button>
           </Row>
-          <Row label="Raio de busca" desc="Ver mapa de cobertura" top>
+          <Row label="Distância das lojas" desc="Veja no mapa as lojas perto de você" top>
             <Button variant="outline" onClick={openCoverage}>
-              <MapPinIcon className="size-[15px]" /> Mapa
+              <MapPinIcon className="size-[15px]" /> Ver mapa
             </Button>
           </Row>
         </Section>
@@ -183,15 +183,13 @@ export function SettingsPage() {
         <Section title="Privacidade">
           <Row label="Ocultar valores" desc="Esconde preços e totais na tela">
             <Switch
+              aria-label="Ocultar valores"
               checked={priv}
               onCheckedChange={(v) => {
                 setPriv(v);
                 toast.info(v ? 'Valores ocultos' : 'Valores visíveis');
               }}
             />
-          </Row>
-          <Row label="Dados de compra" desc="Usados só para melhorar suas ofertas" top>
-            <StatusBadge tone="savings" icon={ShieldCheckIcon}>Protegidos</StatusBadge>
           </Row>
         </Section>
 
