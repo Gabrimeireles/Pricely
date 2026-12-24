@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -10,6 +11,7 @@ import {
   HomeIcon,
   ListChecksIcon,
   LogOutIcon,
+  MenuIcon,
   MapPinIcon,
   MoonIcon,
   ReceiptTextIcon,
@@ -139,8 +141,9 @@ const MOBILE_NAV = [
   { to: '/listas', label: 'Lista', icon: ListChecksIcon },
   { to: '/ofertas', label: 'Ofertas', icon: TagsIcon },
   { to: '/notas', label: 'Notas', icon: ReceiptTextIcon },
-  { to: '/configuracoes', label: 'Conta', icon: SettingsIcon },
 ];
+// O que não cabe na barra inferior: tudo do NAV que não está nela.
+const MORE_NAV = NAV.filter((n) => !MOBILE_NAV.some((m) => m.to === n.to));
 
 function MobileNav() {
   return (
@@ -164,7 +167,50 @@ function MobileNav() {
           <span>{n.label}</span>
         </NavLink>
       ))}
+      <MoreMenu />
     </nav>
+  );
+}
+
+function MoreMenu() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const active = MORE_NAV.some((n) => pathname.startsWith(n.to));
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        className={cn(
+          'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+          active ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <MenuIcon className="size-[22px]" />
+        <span>Mais</span>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <SheetHeader>
+          <SheetTitle>Mais</SheetTitle>
+        </SheetHeader>
+        <div className="grid gap-1 px-4">
+          {MORE_NAV.map((n) => (
+            <NavLink
+              key={n.to}
+              to={n.to}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium',
+                  isActive ? 'bg-[var(--ds-primary-soft)] text-primary' : 'text-foreground hover:bg-muted',
+                )
+              }
+            >
+              <n.icon className="size-5" />
+              {n.label}
+            </NavLink>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
