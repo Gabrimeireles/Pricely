@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/design-system';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useRegionOffers } from '@/app/queries';
 import type { Offer } from '@/app/shopper-data';
@@ -41,7 +42,7 @@ function OfferDetail({ offer, onClose }: { offer: Offer; onClose: () => void }) 
           </div>
           <div className="min-w-0 flex-1">
             <div className="font-heading text-lg font-bold">{offer.title}</div>
-            <div className="text-[13.5px] text-muted-foreground">{offer.pack}</div>
+            <div className="text-sm text-muted-foreground">{offer.pack}</div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <StatusBadge family="trust" status={offer.trust}>
                 {trustLabel(offer.trust)}
@@ -93,7 +94,7 @@ export function OffersPage() {
     <div>
       <PageHead
         title="Ofertas"
-        subtitle={`Comparadas por nota fiscal em ${city.name} · raio de ${radius} km${locationFilter && hasCoords ? ` · filtradas por localização` : ''}`}
+        subtitle={`Comparadas por nota fiscal em ${city.name} · até ${radius} km${locationFilter && hasCoords ? ` · filtradas por localização` : ''}`}
         actions={
           <div className="relative">
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -101,7 +102,7 @@ export function OffersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar produto ou loja…"
-              className="h-[38px] rounded-xl border border-border bg-card pl-9 pr-3 text-[13.5px] focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="h-[38px] rounded-xl border border-border bg-card pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>
         }
@@ -113,14 +114,14 @@ export function OffersPage() {
             type="button"
             onClick={() => setLocationFilter((v) => !v)}
             className={cn(
-              'flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors',
+              'flex h-[34px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors',
               locationFilter
                 ? 'border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] text-primary'
                 : 'border-border bg-card text-muted-foreground hover:border-[var(--ds-neutral-border)]',
             )}
           >
             <MapPinIcon className="size-3.5" />
-            Lojas no raio de {radius} km
+            Lojas em até {radius} km
             {locationFilter && (
               <XIcon
                 className="size-3.5"
@@ -135,7 +136,7 @@ export function OffersPage() {
             type="button"
             onClick={() => setCat(c)}
             className={cn(
-              'h-[34px] rounded-full border px-3.5 text-[13.5px] font-semibold transition-colors',
+              'h-[34px] rounded-full border px-3.5 text-sm font-semibold transition-colors',
               cat === c
                 ? 'border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] text-primary'
                 : 'border-border bg-card text-muted-foreground hover:border-[var(--ds-neutral-border)]',
@@ -148,7 +149,7 @@ export function OffersPage() {
 
       <Card className="mb-5 flex items-center gap-3 rounded-2xl p-4 px-5">
         <ShieldCheckIcon className="size-[18px] text-[var(--ds-savings)]" />
-        <span className="text-[13.5px]">
+        <span className="text-sm">
           <strong>Por que confiar?</strong> Cada preço vem de notas fiscais validadas — quanto mais evidência, maior a confiança da oferta.
         </span>
       </Card>
@@ -156,11 +157,11 @@ export function OffersPage() {
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-40 animate-pulse rounded-2xl bg-muted" />
+            <Skeleton key={i} className="h-40 rounded-2xl" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-[14px] text-muted-foreground">
+        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           {search ? `Nenhuma oferta encontrada para "${search}".` : cat !== 'Todas' ? `Nenhuma oferta em ${categoryLabel(cat)} no momento.` : 'Nenhuma oferta disponível no momento.'}
         </div>
       ) : (

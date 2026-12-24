@@ -172,7 +172,7 @@ const optimizationModeCopy: Record<
   local_unique: {
     title: 'Uma loja perto de mim',
     summary:
-      'Prepara a compra em uma única loja dentro do raio local configurado.',
+      'Prepara a compra em uma única loja dentro da distância escolhida.',
     tradeoff:
       'Exige localização salva e pode priorizar cobertura antes do menor preço total.',
   },
@@ -184,9 +184,9 @@ const optimizationModeCopy: Record<
   local_multi: {
     title: 'Menor preco perto de mim',
     summary:
-      'Escolhe item a item entre lojas dentro do raio local configurado.',
+      'Escolhe item a item entre lojas dentro da distância escolhida.',
     tradeoff:
-      'Pode dividir a compra em mais de uma loja dentro do raio escolhido.',
+      'Pode dividir a compra em mais de uma loja dentro da distância escolhida.',
   },
   global_full: {
     title: 'Menor total na cidade',
@@ -1431,7 +1431,7 @@ export function ListsPage() {
         description:
           nextList.latestOptimizationStatus === 'completed'
             ? 'A lista já tem uma recomendação. Confira os itens no mercado, reporte divergências e finalize com a nota fiscal.'
-            : 'Compare preços por cidade ou por raio local antes de abrir o checklist.',
+            : 'Compare preços por cidade ou perto de você antes de abrir o checklist.',
         primaryAction: {
           label:
             nextList.latestOptimizationStatus === 'completed'

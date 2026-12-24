@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertCircleIcon, ChevronRightIcon, MapPinIcon, StoreIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { PageHead, SectionTitle } from '@/components/shopper/section';
 import { StatCard } from '@/components/shopper/stat-card';
 import { StoreMap } from '@/components/shopper/store-map';
@@ -43,7 +44,7 @@ export function StoresPage() {
         title="Lojas"
         subtitle={(() => {
           const loc = locationLabel ?? (postalCode ? `CEP ${postalCode.replace(/\D/g,'').replace(/(\d{5})(\d{3})/,'$1-$2')}` : city.name);
-          return `${storeCount} loja${storeCount !== 1 ? 's' : ''} ativa${storeCount !== 1 ? 's' : ''} em ${loc} · raio de ${radius} km`;
+          return `${storeCount} loja${storeCount !== 1 ? 's' : ''} ativa${storeCount !== 1 ? 's' : ''} em ${loc} · até ${radius} km`;
         })()}
         actions={
           <Button variant="outline" onClick={openCoverage}>
@@ -55,8 +56,8 @@ export function StoresPage() {
       {!activeLocation && (
         <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[var(--ds-primary-border)] bg-[var(--ds-primary-soft)] p-4">
           <MapPinIcon className="size-5 shrink-0 text-primary" />
-          <p className="flex-1 text-[13.5px]">
-            Adicione sua localização para ver as lojas dentro do seu raio e a distância até cada uma.
+          <p className="flex-1 text-sm">
+            Adicione sua localização para ver as lojas perto de você e a distância até cada uma.
           </p>
           <Button size="sm" onClick={openLocationPrompt}>Adicionar</Button>
         </div>
@@ -74,36 +75,36 @@ export function StoresPage() {
 
         <div className="grid gap-3 self-start">
           <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Lojas no raio" value={String(storeCount)} delta="ativas" />
-            <StatCard label="Raio atual" value={`${radius} km`} deltaTone="neutral" />
+            <StatCard label="Lojas por perto" value={String(storeCount)} delta="ativas" />
+            <StatCard label="Distância escolhida" value={`${radius} km`} deltaTone="neutral" />
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="font-heading text-[15px] font-bold">Sobre a cobertura</div>
+            <div className="font-heading text-base font-bold">Sobre a cobertura</div>
 
             {storeCount === 0 && !isMaxRadius && (
               <div className="mt-2 flex items-start gap-2 rounded-xl bg-[var(--ds-warning-soft,#fefce8)] p-3">
                 <AlertCircleIcon className="mt-0.5 size-4 shrink-0 text-[var(--ds-warning,#854d0e)]" />
-                <p className="text-[13px] text-[var(--ds-warning,#854d0e)]">
-                  Nenhuma loja encontrada em {radius} km. Tente ampliar o raio.
+                <p className="text-sm text-[var(--ds-warning,#854d0e)]">
+                  Nenhuma loja encontrada em {radius} km. Tente aumentar a distância.
                 </p>
               </div>
             )}
 
             {storeCount === 0 && isMaxRadius ? (
-              <p className="mt-1.5 text-pretty text-[13.5px] text-muted-foreground">
+              <p className="mt-1.5 text-pretty text-sm text-muted-foreground">
                 Nenhuma loja com dados de preço disponível nesta região ainda. Estamos expandindo a cobertura.
               </p>
             ) : (
-              <p className="mt-1.5 text-pretty text-[13.5px] text-muted-foreground">
-                Mostramos apenas lojas com dados de preço recentes no seu raio.
-                {!isMaxRadius && ' Amplie o raio para incluir mais lojas e variar as ofertas.'}
+              <p className="mt-1.5 text-pretty text-sm text-muted-foreground">
+                Mostramos apenas lojas com dados de preço recentes perto de você.
+                {!isMaxRadius && ' Aumente a distância para incluir mais lojas e variar as ofertas.'}
               </p>
             )}
 
             {isMaxRadius ? (
-              <p className="mt-3 text-[13px] font-medium text-muted-foreground">
-                Raio máximo atingido ({MAX_RADIUS} km)
+              <p className="mt-3 text-sm font-medium text-muted-foreground">
+                Distância máxima atingida ({MAX_RADIUS} km)
               </p>
             ) : (
               <Button
@@ -111,7 +112,7 @@ export function StoresPage() {
                 className="mt-2.5 text-primary"
                 onClick={() => setRadius(nextRadius)}
               >
-                <MapPinIcon className="size-[15px]" /> Ampliar raio ({radius} → {nextRadius} km)
+                <MapPinIcon className="size-[15px]" /> Aumentar distância ({radius} → {nextRadius} km)
               </Button>
             )}
           </div>
@@ -119,17 +120,17 @@ export function StoresPage() {
       </div>
 
       <div className="mt-6">
-        <SectionTitle>Lojas no seu raio</SectionTitle>
+        <SectionTitle>Lojas perto de você</SectionTitle>
         {loading ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-2xl bg-muted" />
+              <Skeleton key={i} className="h-24 rounded-2xl" />
             ))}
           </div>
         ) : establishments.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-card p-8 text-center text-[14px] text-muted-foreground">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
             {locationSource
-              ? `Nenhuma loja com dados de preço no raio de ${radius} km.`
+              ? `Nenhuma loja com dados de preço em até ${radius} km.`
               : 'Adicione sua localização para ver as lojas próximas.'}
           </div>
         ) : (
@@ -144,9 +145,9 @@ export function StoresPage() {
                   <StoreIcon className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-bold">{store.brandName}</div>
-                  <div className="text-[13px] text-muted-foreground">{store.unitName}</div>
-                  <div className="flex items-center gap-1 text-[12.5px] text-muted-foreground">
+                  <div className="text-base font-bold">{store.brandName}</div>
+                  <div className="text-sm text-muted-foreground">{store.unitName}</div>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPinIcon className="size-3" />
                     {store.distanceKm != null ? `${store.distanceKm.toFixed(1)} km · ` : ''}{store.neighborhood}
                   </div>

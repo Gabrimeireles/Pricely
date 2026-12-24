@@ -38,9 +38,9 @@ export function storePopup(store: StoreMapEstablishment, distLabel: string) {
     el.textContent = text;
     root.append(el);
   };
-  line(store.brandName, 'font-weight:700;font-size:13px');
+  line(store.brandName, 'font-weight:700;font-size:14px');
   line(store.unitName, 'color:#666;font-size:12px');
-  line(`📍 ${distLabel}`, 'color:#888;font-size:11px;margin-top:2px');
+  line(`📍 ${distLabel}`, 'color:#888;font-size:12px;margin-top:2px');
   return root;
 }
 
@@ -52,7 +52,7 @@ export function StoreMap({ height = 360, center, radiusKm, establishments }: Pro
         className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-muted text-muted-foreground"
       >
         <MapPinIcon className="size-8 opacity-40" />
-        <p className="text-[13.5px]">Adicione sua localização para ver as lojas no mapa</p>
+        <p className="text-sm">Adicione sua localização para ver as lojas no mapa</p>
       </div>
     );
   }

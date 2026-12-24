@@ -92,9 +92,9 @@ function SidebarFooter() {
       <div data-slot="sidebar-footer" className="mt-auto rounded-2xl border border-[var(--ds-primary-soft)] bg-[var(--ds-primary-soft)]/40 p-4">
         <div className="flex items-center gap-2">
           <SparklesIcon className="size-4 text-primary" />
-          <span className="font-heading text-[14px] font-bold text-primary">Pricely Plus ativo</span>
+          <span className="font-heading text-sm font-bold text-primary">Pricely Plus ativo</span>
         </div>
-        <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+        <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
           <ZapIcon className="size-3.5 text-primary" />
           <span>{credits} {credits === 1 ? 'crédito' : 'créditos'} de lista</span>
         </div>
@@ -120,7 +120,7 @@ function Sidebar() {
           data-sidebar="menu-button"
           className={({ isActive }) =>
             cn(
-              'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14.5px] font-medium transition-colors',
+              'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
               isActive
                 ? 'bg-[var(--ds-primary-soft)] font-semibold text-primary before:absolute before:-left-3.5 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded before:bg-primary'
                 : 'text-foreground hover:bg-muted',
@@ -158,7 +158,7 @@ function MobileNav() {
           end={n.end}
           className={({ isActive }) =>
             cn(
-              'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+              'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
               isActive ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
             )
           }
@@ -180,7 +180,7 @@ function MoreMenu() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         className={cn(
-          'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+          'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors',
           active ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
         )}
       >
@@ -199,7 +199,7 @@ function MoreMenu() {
               onClick={() => setOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium',
+                  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-base font-medium',
                   isActive ? 'bg-[var(--ds-primary-soft)] text-primary' : 'text-foreground hover:bg-muted',
                 )
               }
@@ -281,7 +281,7 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
       <Button variant="ghost" size="icon" aria-label="Notificações" className="relative" onClick={handleOpen}>
         <BellIcon className="size-5" />
         {unread > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full border-2 border-card bg-[var(--ds-critical)] text-[9px] font-bold text-white">
+          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full border-2 border-card bg-[var(--ds-critical)] text-xs font-bold text-white">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
@@ -291,7 +291,7 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
       {open && (
         <div className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-card shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
-            <span className="font-heading text-[14px] font-bold">Notificações</span>
+            <span className="font-heading text-sm font-bold">Notificações</span>
             {notifications.length > 0 && (
               <button
                 type="button"
@@ -302,7 +302,7 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
                       .catch(() => toast.error('Não foi possível marcar as notificações como lidas.'));
                   }
                 }}
-                className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
               >
                 <CheckCheck className="size-3.5" /> Marcar todas como lidas
               </button>
@@ -310,7 +310,7 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
           </div>
           <div className="max-h-72 overflow-y-auto">
             {notifications.length === 0 ? (
-              <div className="px-4 py-8 text-center text-[13px] text-muted-foreground">
+              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
                 Nenhuma notificação ainda.
               </div>
             ) : (
@@ -327,8 +327,8 @@ function NotificationBell({ accessToken }: { accessToken: string | null }) {
                       <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-primary" />
                     )}
                     <div className={cn('min-w-0', n.readAt && 'pl-3.5')}>
-                      <div className="text-[13px] font-semibold">{n.title}</div>
-                      <div className="mt-0.5 text-[12px] text-muted-foreground">{n.message}</div>
+                      <div className="text-sm font-semibold">{n.title}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">{n.message}</div>
                     </div>
                   </div>
                 </div>
@@ -402,7 +402,7 @@ function Topbar() {
 
   return (
     <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card px-3 py-2 md:flex-wrap md:gap-3.5 md:px-7 md:py-3">
-      <Button variant="outline" onClick={openCity} className="h-[42px] min-w-0 max-w-[55%] gap-2 rounded-xl text-[15px] font-semibold md:max-w-none">
+      <Button variant="outline" onClick={openCity} className="h-[42px] min-w-0 max-w-[55%] gap-2 rounded-xl text-base font-semibold md:max-w-none">
         <MapPinIcon className="size-[17px] shrink-0 text-primary" />
         <span className="min-w-0 truncate">{cityDisplay}</span>
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -485,12 +485,12 @@ function CEPInput({ onConfirm, onCancel }: { onConfirm: (cep: string) => void; o
         value={value}
         onChange={(e) => setValue(formatCEP(e.target.value))}
         onKeyDown={(e) => e.key === 'Enter' && valid && onConfirm(digits)}
-        className="h-[44px] rounded-xl border border-border bg-background px-4 text-center text-[16px] tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/30"
+        className="h-[44px] rounded-xl border border-border bg-background px-4 text-center text-base tracking-widest focus:outline-none focus:ring-2 focus:ring-primary/30"
       />
       <Button onClick={() => onConfirm(digits)} disabled={!valid} className="w-full">
         Confirmar CEP
       </Button>
-      <button type="button" onClick={onCancel} className="text-[13px] text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={onCancel} className="text-sm text-muted-foreground hover:text-foreground">
         Voltar
       </button>
     </div>
@@ -686,7 +686,7 @@ export function ShopperShell() {
               <DialogDescription>
                 {activeLocation
                   ? 'Você pode atualizar sua localização a qualquer momento.'
-                  : 'Informe onde você está para ver preços e lojas no seu raio.'}
+                  : 'Informe onde você está para ver preços e lojas perto de você.'}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -720,7 +720,7 @@ export function ShopperShell() {
                 <button
                   type="button"
                   onClick={dismissLocationPrompt}
-                  className="text-[13px] text-muted-foreground hover:text-foreground"
+                  className="text-sm text-muted-foreground hover:text-foreground"
                 >
                   Agora não
                 </button>
