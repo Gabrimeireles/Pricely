@@ -151,6 +151,15 @@ describe('ShopperShell', () => {
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Início');
   });
 
+  it('offers a skip link to the main content as the first focus stop', () => {
+    resetPricely({ isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp', locationPreferencesLoaded: false });
+    const { container } = renderShellAt('/');
+    const first = container.querySelector('a');
+    expect(first?.textContent).toBe('Pular para o conteúdo');
+    expect(first?.getAttribute('href')).toBe('#conteudo');
+    expect(container.querySelector('main#conteudo')).toBeTruthy();
+  });
+
   it('reaches every other destination from the "Mais" sheet on mobile', async () => {
     resetPricely({ isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp', locationPreferencesLoaded: false });
     renderShellAt('/');
