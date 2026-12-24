@@ -1,10 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
-  CameraIcon,
-  ChevronRightIcon,
   Clock3Icon,
-  CoinsIcon,
   ListChecksIcon,
   MapPinIcon,
   ShieldCheckIcon,
@@ -47,12 +44,11 @@ export function HomePage() {
   const optimizedCount = latestList?.items.filter((i) => i.optimizedProductVariantId).length ?? 0;
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_322px]">
+    <div className="grid items-start gap-5">
       <div className="stagger grid gap-5">
         {/* hero */}
-        <div className="bg-brand-band relative overflow-hidden rounded-3xl px-7 py-6 text-white">
-          <div className="absolute -right-10 -top-10 size-52 rounded-full bg-white/[0.06]" />
-          <div className="relative flex flex-wrap items-center gap-6">
+        <div className="bg-brand-band overflow-hidden rounded-3xl px-7 py-6 text-white">
+          <div className="flex flex-wrap items-center gap-6">
             <div className="min-w-60 flex-1">
               <div className="flex items-center gap-1.5 text-[12.5px] font-semibold opacity-85">
                 <SparklesIcon className="size-3.5 text-[var(--ds-savings-border)]" /> Próximo melhor passo
@@ -103,20 +99,24 @@ export function HomePage() {
         </div>
 
         {/* stats */}
-        <div className="grid grid-cols-3 gap-3.5">
-          <StatCard
-            icon={<ListChecksIcon />}
-            label="Itens na lista"
-            value={latestList ? `${optimizedCount} de ${itemCount}` : '—'}
-            sub="lista ativa"
-            deltaTone="neutral"
-          />
-          <StatCard
-            icon={<ShieldCheckIcon />}
-            label="Status"
-            value={latestList?.latestOptimizationStatus === 'completed' ? 'Otimizada' : latestList ? 'Pendente' : '—'}
-            delta={latestList?.latestOptimizationStatus === 'completed' ? 'pronta' : undefined}
-          />
+        <div className={`grid gap-3.5 ${latestList ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1'}`}>
+          {latestList && (
+            <>
+              <StatCard
+                icon={<ListChecksIcon />}
+                label="Itens na lista"
+                value={`${optimizedCount} de ${itemCount}`}
+                sub="lista ativa"
+                deltaTone="neutral"
+              />
+              <StatCard
+                icon={<ShieldCheckIcon />}
+                label="Status"
+                value={latestList.latestOptimizationStatus === 'completed' ? 'Otimizada' : 'Pendente'}
+                delta={latestList.latestOptimizationStatus === 'completed' ? 'pronta' : undefined}
+              />
+            </>
+          )}
           <StatCard
             icon={<StoreIcon />}
             label="Lojas no raio"
@@ -164,12 +164,12 @@ export function HomePage() {
                 </div>
               </>
             )}
-            <div className="mt-4 flex gap-2.5">
-              <Button variant="secondary" onClick={() => navigate('/listas')}>Ver lista</Button>
-              {latestList && (
+            {latestList && (
+              <div className="mt-4 flex gap-2.5">
+                <Button variant="secondary" onClick={() => navigate('/listas')}>Ver lista</Button>
                 <Button variant="ghost" onClick={() => navigate(`/listas/${latestList.id}`)}>Editar itens</Button>
-              )}
-            </div>
+              </div>
+            )}
           </Card>
 
           <Card className="rounded-2xl p-5">
@@ -178,10 +178,10 @@ export function HomePage() {
                 <MapPinIcon className="size-[19px]" />
               </span>
               <div className="flex-1">
-                <div className="text-[12.5px] text-muted-foreground">Cobertura local</div>
+                <div className="text-[12.5px] text-muted-foreground">Lojas perto de você</div>
                 <div className="font-heading text-[17px] font-bold">{storeCount} lojas no raio</div>
               </div>
-              <StatusBadge tone="location">Raio {radius} km</StatusBadge>
+              <StatusBadge tone="location">Até {radius} km</StatusBadge>
             </div>
             <StoreMap height={150} center={mapCenter} radiusKm={radius} establishments={mapEstablishments} />
             <Button variant="outline" onClick={openCoverage} className="mt-3 w-full rounded-xl text-primary">
@@ -215,33 +215,6 @@ export function HomePage() {
             </div>
           )}
         </div>
-      </div>
-
-      {/* right rail */}
-      <div className="stagger sticky top-[86px] grid gap-4">
-        <Card className="rounded-2xl p-5">
-          <div className="mb-3 font-heading text-[15px] font-bold">Ações rápidas</div>
-          <div className="grid gap-2">
-            {([
-              [SparklesIcon, 'Otimizar lista', '/listas'],
-              [CameraIcon, 'Enviar nota fiscal', '/notas'],
-              [StoreIcon, 'Explorar lojas', '/lojas'],
-              [CoinsIcon, 'Ver cupons', '/cupons'],
-            ] as const).map(([Icon, label, to]) => (
-              <button
-                key={label}
-                onClick={() => navigate(to)}
-                className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5 px-3 text-left hover:bg-muted"
-              >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--ds-neutral-soft)] text-primary">
-                  <Icon className="size-4" />
-                </span>
-                <span className="flex-1 text-[13.5px] font-semibold">{label}</span>
-                <ChevronRightIcon className="size-4 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        </Card>
       </div>
     </div>
   );
