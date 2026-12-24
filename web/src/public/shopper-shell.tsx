@@ -681,7 +681,7 @@ export function ShopperShell() {
               <DialogDescription>
                 {activeLocation
                   ? 'Você pode atualizar sua localização a qualquer momento.'
-                  : 'Informe onde você está para ver preços e lojas no seu raio.'}
+                  : 'Informe onde você está para ver preços e lojas perto de você.'}
               </DialogDescription>
             )}
           </DialogHeader>

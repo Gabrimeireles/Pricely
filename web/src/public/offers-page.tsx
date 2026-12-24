@@ -94,7 +94,7 @@ export function OffersPage() {
     <div>
       <PageHead
         title="Ofertas"
-        subtitle={`Comparadas por nota fiscal em ${city.name} · raio de ${radius} km${locationFilter && hasCoords ? ` · filtradas por localização` : ''}`}
+        subtitle={`Comparadas por nota fiscal em ${city.name} · até ${radius} km${locationFilter && hasCoords ? ` · filtradas por localização` : ''}`}
         actions={
           <div className="relative">
             <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -121,7 +121,7 @@ export function OffersPage() {
             )}
           >
             <MapPinIcon className="size-3.5" />
-            Lojas no raio de {radius} km
+            Lojas em até {radius} km
             {locationFilter && (
               <XIcon
                 className="size-3.5"

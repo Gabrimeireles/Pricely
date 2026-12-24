@@ -198,7 +198,7 @@ export function HomePage() {
               <StoreIcon className="size-8 opacity-30" />
               <p className="text-sm">
                 {activeLocation?.latitude
-                  ? `Nenhuma oferta encontrada no raio de ${radius} km`
+                  ? `Nenhuma oferta encontrada em até ${radius} km`
                   : 'Nenhuma oferta disponível no momento'}
               </p>
               {!activeLocation?.latitude && (

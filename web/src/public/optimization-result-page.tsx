@@ -132,8 +132,8 @@ function ItemRow({ d, open, onToggle }: { d: ItemData; open: boolean; onToggle: 
 }
 
 const OPT_MODES: { id: OptimizationModeId; label: string; desc: string }[] = [
-  { id: 'local_unique', label: 'Mais barata próxima', desc: '1 loja dentro do seu raio' },
-  { id: 'local_multi', label: 'Distribuída próxima', desc: 'Várias lojas dentro do seu raio' },
+  { id: 'local_unique', label: 'Mais barata próxima', desc: '1 loja perto de você' },
+  { id: 'local_multi', label: 'Distribuída próxima', desc: 'Várias lojas perto de você' },
   { id: 'global_unique', label: 'Mais barata cidade', desc: '1 loja em qualquer lugar da cidade' },
   { id: 'global_multi', label: 'Distribuída cidade', desc: 'Várias lojas em toda a cidade' },
 ];
@@ -341,7 +341,7 @@ export function OptimizationResultPage() {
                 value={`${coveredCount} de ${totalCount}`}
                 sub={`${coveragePct}% atendidos`}
               />
-              <Metric label="Lojas no raio" value={String(distinctStoreCount)} sub={`até ${radius} km`} />
+              <Metric label="Lojas envolvidas" value={String(distinctStoreCount)} sub={`até ${radius} km`} />
               <Metric label="Paradas" value={String(storePlan.length)} sub="trajeto otimizado" />
             </div>
           </Card>
