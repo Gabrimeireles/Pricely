@@ -48,7 +48,7 @@ export function HistoryPage() {
       </div>
 
       {optimized.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-[14px] text-muted-foreground">
+        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Nenhuma lista otimizada ainda. Crie uma lista e execute a otimização para ver o histórico aqui.
         </div>
       ) : (
@@ -78,13 +78,13 @@ export function HistoryPage() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{list.name}</div>
-                  <div className="text-[12.5px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {date} · {list.items.length} {list.items.length === 1 ? 'item' : 'itens'}
                   </div>
                 </div>
                 <div className="text-right">
                   <div
-                    className="text-[12.5px] tabular-nums"
+                    className="text-xs tabular-nums"
                     style={{ color: savings > 0 ? 'var(--ds-savings)' : 'var(--ds-muted-text)' }}
                   >
                     economia {fmt(savings)}

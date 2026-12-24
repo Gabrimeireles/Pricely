@@ -94,7 +94,7 @@ export function CityDialog({
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{c.name}</div>
-                  <div className="text-[13px] text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     {disabled
                       ? 'Em ativação · sem lojas ainda'
                       : c.stores === 0

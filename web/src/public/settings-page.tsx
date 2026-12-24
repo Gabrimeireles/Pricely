@@ -40,7 +40,7 @@ const withOption = (options: string[], value: string) =>
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="rounded-2xl p-5">
-      <div className="mb-3.5 font-heading text-[16px] font-bold">{title}</div>
+      <div className="mb-3.5 font-heading text-base font-bold">{title}</div>
       {children}
     </Card>
   );
@@ -60,8 +60,8 @@ function Row({
   return (
     <div className={`flex items-center gap-3.5 py-3 ${top ? 'border-t border-border' : ''}`}>
       <div className="flex-1">
-        <div className="text-[14px] font-semibold">{label}</div>
-        {desc ? <div className="text-[12.5px] text-muted-foreground">{desc}</div> : null}
+        <div className="text-sm font-semibold">{label}</div>
+        {desc ? <div className="text-xs text-muted-foreground">{desc}</div> : null}
       </div>
       {children}
     </div>
@@ -157,8 +157,8 @@ export function SettingsPage() {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1">
-              <div className="text-[16px] font-bold">{currentUser?.displayName ?? 'Usuário'}</div>
-              <div className="text-[13px] text-muted-foreground">{currentUser?.email ?? ''}</div>
+              <div className="text-base font-bold">{currentUser?.displayName ?? 'Usuário'}</div>
+              <div className="text-sm text-muted-foreground">{currentUser?.email ?? ''}</div>
             </div>
           </div>
           <div className="mt-3.5">

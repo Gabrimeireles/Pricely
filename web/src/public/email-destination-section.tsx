@@ -80,11 +80,11 @@ export function EmailDestinationSection() {
 
   return (
     <div className="py-3">
-      <div className="mb-2 text-[14px] font-semibold">
+      <div className="mb-2 text-sm font-semibold">
         E-mail de notificações
       </div>
       {destinationQuery.isError ? (
-        <div className="text-[12.5px] text-destructive">
+        <div className="text-xs text-destructive">
           Não foi possível carregar o e-mail de notificações. Recarregue a
           página.
         </div>
@@ -92,7 +92,7 @@ export function EmailDestinationSection() {
       {destination && !showForm ? (
         <div className="flex flex-wrap items-center gap-2.5">
           <MailIcon className="size-4 text-muted-foreground" />
-          <span className="text-[14px]">{destination.email}</span>
+          <span className="text-sm">{destination.email}</span>
           <StatusBadge tone={STATUS_TONE[destination.status]}>
             {STATUS_LABEL[destination.status]}
           </StatusBadge>
@@ -142,14 +142,14 @@ export function EmailDestinationSection() {
         </form>
       ) : null}
       {destination?.status === 'pending' && !showForm ? (
-        <div className="mt-2 text-[12.5px] text-muted-foreground">
+        <div className="mt-2 text-xs text-muted-foreground">
           Abra o link enviado para o e-mail para ativar as notificações por
           e-mail.
         </div>
       ) : null}
       {devToken ? (
         <Link
-          className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-primary underline"
+          className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary underline"
           to={`/confirmar-email?token=${encodeURIComponent(devToken)}`}
         >
           <MailCheckIcon className="size-3.5" /> Abrir o link de confirmação

@@ -223,7 +223,7 @@ export function ListEditorPage() {
       <button
         type="button"
         onClick={() => navigate('/listas')}
-        className="mb-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ds-location)] hover:underline"
+        className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ds-location)] hover:underline"
       >
         <ArrowRightIcon className="size-3.5 rotate-180" /> Voltar para listas
       </button>
@@ -250,7 +250,7 @@ export function ListEditorPage() {
       />
 
       {error && (
-        <div className="mb-4 rounded-xl border border-[var(--ds-critical-border)] bg-[var(--ds-critical-soft)] px-4 py-3 text-[13.5px] text-[var(--ds-critical)]">
+        <div className="mb-4 rounded-xl border border-[var(--ds-critical-border)] bg-[var(--ds-critical-soft)] px-4 py-3 text-sm text-[var(--ds-critical)]">
           {error}
         </div>
       )}
@@ -261,7 +261,7 @@ export function ListEditorPage() {
           <Card className="rounded-2xl p-5">
             <div className="grid gap-3">
               <div>
-                <label htmlFor="list-name" className="mb-1.5 block text-[13px] font-semibold text-muted-foreground">
+                <label htmlFor="list-name" className="mb-1.5 block text-sm font-semibold text-muted-foreground">
                   Nome da lista
                 </label>
                 <Input
@@ -270,7 +270,7 @@ export function ListEditorPage() {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex.: Compra da semana"
                   maxLength={60}
-                  className="text-[15px] font-semibold"
+                  className="text-base font-semibold"
                 />
               </div>
 
@@ -301,8 +301,8 @@ export function ListEditorPage() {
             {items.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">
                 <ListChecksIcon className="size-8 opacity-30" />
-                <p className="text-[14px] font-semibold">Lista vazia</p>
-                <p className="text-[12.5px]">Busque produtos no painel à direita e adicione à lista.</p>
+                <p className="text-sm font-semibold">Lista vazia</p>
+                <p className="text-xs">Busque produtos no painel à direita e adicione à lista.</p>
               </div>
             ) : (
               <div className="grid gap-2.5">
@@ -313,13 +313,13 @@ export function ListEditorPage() {
                         {item.imageUrl ? (
                           <img src={resolveProductImage(item.imageUrl)} alt={item.name} className="size-full object-contain" />
                         ) : (
-                          <div className="flex size-full items-center justify-center text-[18px]">🛒</div>
+                          <div className="flex size-full items-center justify-center text-lg">🛒</div>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-semibold">{item.name}</div>
+                        <div className="text-sm font-semibold">{item.name}</div>
                         {item.note && (
-                          <div className="mt-0.5 text-[12px] text-muted-foreground">{item.note}</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">{item.note}</div>
                         )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <StatusBadge tone="primary" icon={null}>{BRAND_LABELS[item.brandPreferenceMode]}</StatusBadge>
@@ -333,7 +333,7 @@ export function ListEditorPage() {
                         >
                           <MinusIcon className="size-3.5" />
                         </button>
-                        <span className="w-7 text-center text-[13.5px] font-semibold tabular-nums">
+                        <span className="w-7 text-center text-sm font-semibold tabular-nums">
                           {item.quantity}
                         </span>
                         <button
@@ -343,7 +343,7 @@ export function ListEditorPage() {
                         >
                           <PlusIcon className="size-3.5" />
                         </button>
-                        <span className="ml-0.5 text-[12px] text-muted-foreground">{item.unitLabel}</span>
+                        <span className="ml-0.5 text-xs text-muted-foreground">{item.unitLabel}</span>
                         <button
                           type="button"
                           onClick={() => removeItem(item.id)}
@@ -363,7 +363,7 @@ export function ListEditorPage() {
         {/* Right rail — product search */}
         <div className="sticky top-[86px] self-start">
           <Card className="rounded-2xl p-4">
-            <div className="mb-3 font-heading text-[15px] font-bold">Buscar produtos</div>
+            <div className="mb-3 font-heading text-base font-bold">Buscar produtos</div>
 
             <div className="relative">
               <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -387,45 +387,45 @@ export function ListEditorPage() {
 
             <div className="mt-2 grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-[11.5px] text-muted-foreground">Qtd.</label>
+                <label className="mb-1 block text-xs text-muted-foreground">Qtd.</label>
                 <Input
                   type="number"
                   min="1"
                   value={draftQuantity}
                   onChange={(e) => setDraftQuantity(e.target.value)}
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11.5px] text-muted-foreground">Unidade</label>
+                <label className="mb-1 block text-xs text-muted-foreground">Unidade</label>
                 <Input
                   value={draftUnit}
                   onChange={(e) => setDraftUnit(e.target.value)}
                   placeholder="un, kg, L"
-                  className="text-[13px]"
+                  className="text-sm"
                 />
               </div>
             </div>
 
             <div className="mt-2">
-              <label className="mb-1 block text-[11.5px] text-muted-foreground">Observação</label>
+              <label className="mb-1 block text-xs text-muted-foreground">Observação</label>
               <Textarea
                 value={draftNote}
                 onChange={(e) => setDraftNote(e.target.value)}
                 placeholder="Preferências, tamanho, substituições…"
                 rows={2}
-                className="text-[13px] resize-none"
+                className="text-sm resize-none"
               />
             </div>
 
             <div className="mt-3 grid gap-2">
               {isSearching && (
-                <div className="rounded-xl border border-dashed border-border p-3 text-center text-[13px] text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-border p-3 text-center text-sm text-muted-foreground">
                   Buscando…
                 </div>
               )}
               {!isSearching && catalogResults.length === 0 && draftName.trim().length > 0 && (
-                <div className="rounded-xl border border-dashed border-border p-3 text-center text-[13px] text-muted-foreground">
+                <div className="rounded-xl border border-dashed border-border p-3 text-center text-sm text-muted-foreground">
                   Nenhum produto encontrado
                 </div>
               )}
@@ -448,8 +448,8 @@ export function ListEditorPage() {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-semibold">{product.name}</div>
-                      <div className="text-[11.5px] text-muted-foreground">{product.category}</div>
+                      <div className="truncate text-sm font-semibold">{product.name}</div>
+                      <div className="text-xs text-muted-foreground">{product.category}</div>
                     </div>
                     <div className="flex gap-1.5">
                       <Button
@@ -463,7 +463,7 @@ export function ListEditorPage() {
                           setSelectedVariants(variants);
                           setBrandDialogOpen(true);
                         }}
-                        className="h-7 px-2 text-[11.5px]"
+                        className="h-7 px-2 text-xs"
                       >
                         Config
                       </Button>
@@ -478,7 +478,7 @@ export function ListEditorPage() {
                           }
                           addItem(product);
                         }}
-                        className="h-7 px-2 text-[11.5px]"
+                        className="h-7 px-2 text-xs"
                       >
                         + Adicionar
                       </Button>
@@ -491,7 +491,7 @@ export function ListEditorPage() {
             <Button
               type="button"
               variant="ghost"
-              className="mt-2 w-full text-[12.5px] text-muted-foreground"
+              className="mt-2 w-full text-xs text-muted-foreground"
               onClick={() => setMissingDialogOpen(true)}
             >
               Produto não encontrado? Solicitar ao catálogo
@@ -511,7 +511,7 @@ export function ListEditorPage() {
           </DialogHeader>
           <div className="grid gap-4">
             <div>
-              <label className="mb-1.5 block text-[13px] font-semibold">Regra de marca</label>
+              <label className="mb-1.5 block text-sm font-semibold">Regra de marca</label>
               <select
                 className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 value={draftBrandMode}
@@ -523,7 +523,7 @@ export function ListEditorPage() {
             </div>
             {draftBrandMode === 'exact' && (
               <div>
-                <label className="mb-1.5 block text-[13px] font-semibold">Variante exata</label>
+                <label className="mb-1.5 block text-sm font-semibold">Variante exata</label>
                 <select
                   className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
                   value={selectedVariantId}
@@ -544,10 +544,10 @@ export function ListEditorPage() {
                       className="size-10 rounded-lg border border-border object-contain"
                     />
                     <div>
-                      <div className="text-[13px] font-semibold">
+                      <div className="text-sm font-semibold">
                         {selectedVariant.brandName ? `${selectedVariant.brandName} · ` : ''}{selectedVariant.displayName}
                       </div>
-                      <div className="text-[11.5px] text-muted-foreground">Variante selecionada</div>
+                      <div className="text-xs text-muted-foreground">Variante selecionada</div>
                     </div>
                   </div>
                 )}
@@ -582,11 +582,11 @@ export function ListEditorPage() {
           </DialogHeader>
           <div className="grid gap-3">
             <div>
-              <label className="mb-1 block text-[13px] font-semibold">Produto</label>
+              <label className="mb-1 block text-sm font-semibold">Produto</label>
               <Input value={draftName} onChange={(e) => setDraftName(e.target.value)} />
             </div>
             <div>
-              <label className="mb-1 block text-[13px] font-semibold">Categoria sugerida</label>
+              <label className="mb-1 block text-sm font-semibold">Categoria sugerida</label>
               <Input
                 value={missingCategory}
                 onChange={(e) => setMissingCategory(e.target.value)}

@@ -60,9 +60,9 @@ function formatDate(iso?: string) {
 function Metric({ label, value, color, sub }: { label: string; value: string; color?: string; sub?: string }) {
   return (
     <div className="min-w-0">
-      <div className="text-[12px] text-muted-foreground">{label}</div>
-      <div className="font-heading text-[21px] font-bold tabular-nums" style={color ? { color } : undefined}>{value}</div>
-      {sub ? <div className="text-[11.5px] text-muted-foreground">{sub}</div> : null}
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="font-heading text-xl font-bold tabular-nums" style={color ? { color } : undefined}>{value}</div>
+      {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
     </div>
   );
 }
@@ -84,21 +84,21 @@ function ItemRow({ d, open, onToggle }: { d: ItemData; open: boolean; onToggle: 
           </div>
           <div className="min-w-0">
             <div className="font-semibold">{d.item}</div>
-            <div className="text-[12px] text-muted-foreground">{d.qty}</div>
+            <div className="text-xs text-muted-foreground">{d.qty}</div>
             <StatusBadge className="mt-1" tone={d.rtone as 'primary' | 'warning' | 'location' | 'savings' | 'neutral'} icon={null}>{d.rule}</StatusBadge>
           </div>
         </div>
         <div className="min-w-0 hidden sm:block">
-          <div className="text-[13.5px] font-semibold">{d.variant}</div>
-          <div className="text-[12px] text-muted-foreground">{d.store}</div>
+          <div className="text-sm font-semibold">{d.variant}</div>
+          <div className="text-xs text-muted-foreground">{d.store}</div>
         </div>
         <div className="hidden sm:block tabular-nums">
           <div className="font-bold">{d.unit}</div>
-          <div className="text-[12px] text-muted-foreground">{d.total} total</div>
+          <div className="text-xs text-muted-foreground">{d.total} total</div>
         </div>
         <div className="hidden sm:grid gap-1">
           <StatusBadge family="trust" status={d.trust}>{d.trust === 'high' ? 'Alta' : d.trust === 'medium' ? 'Média' : 'Baixa'} {d.score}/100</StatusBadge>
-          <div className="text-[11.5px] text-muted-foreground">{d.ev}</div>
+          <div className="text-xs text-muted-foreground">{d.ev}</div>
         </div>
         <button
           type="button"
@@ -192,8 +192,8 @@ export function OptimizationResultPage() {
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <SparklesIcon className="size-10 text-muted-foreground" />
-        <p className="text-[17px] font-semibold">Nenhuma otimização encontrada</p>
-        <p className="max-w-sm text-[14px] text-muted-foreground">
+        <p className="text-lg font-semibold">Nenhuma otimização encontrada</p>
+        <p className="max-w-sm text-sm text-muted-foreground">
           Escolha um modo e execute a otimização para encontrar os melhores preços.
         </p>
         <div className="mt-2 grid w-full max-w-sm grid-cols-2 gap-2 text-left">
@@ -208,8 +208,8 @@ export function OptimizationResultPage() {
                   : 'border-border bg-card hover:bg-muted'
               }`}
             >
-              <div className="text-[13px] font-semibold">{m.label}</div>
-              <div className="text-[11.5px] text-muted-foreground">{m.desc}</div>
+              <div className="text-sm font-semibold">{m.label}</div>
+              <div className="text-xs text-muted-foreground">{m.desc}</div>
             </button>
           ))}
         </div>
@@ -294,7 +294,7 @@ export function OptimizationResultPage() {
       <button
         type="button"
         onClick={() => navigate('/listas')}
-        className="mb-1.5 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--ds-location)] hover:underline"
+        className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ds-location)] hover:underline"
       >
         <ArrowRightIcon className="size-3.5 rotate-180" /> Voltar para listas
       </button>
@@ -347,7 +347,7 @@ export function OptimizationResultPage() {
           </Card>
 
           <Card className="rounded-2xl p-4">
-            <div className="mb-1.5 text-[12px] font-semibold text-muted-foreground">
+            <div className="mb-1.5 text-xs font-semibold text-muted-foreground">
               Modo de otimização — selecione e clique em Recalcular
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
@@ -362,8 +362,8 @@ export function OptimizationResultPage() {
                       : 'border-border bg-card hover:bg-muted'
                   }`}
                 >
-                  <div className="text-[12.5px] font-semibold leading-tight">{m.label}</div>
-                  <div className="text-[11px] text-muted-foreground">{m.desc}</div>
+                  <div className="text-xs font-semibold leading-tight">{m.label}</div>
+                  <div className="text-xs text-muted-foreground">{m.desc}</div>
                 </button>
               ))}
             </div>
@@ -371,8 +371,8 @@ export function OptimizationResultPage() {
               <div className="flex items-center gap-2">
                 <ShieldCheckIcon className="size-[18px] text-[var(--ds-savings)]" />
                 <div>
-                  <div className="text-[12px] text-muted-foreground">Precisão</div>
-                  <div className="text-[13.5px] font-semibold">
+                  <div className="text-xs text-muted-foreground">Precisão</div>
+                  <div className="text-sm font-semibold">
                     {selectedSelections.filter((s) => s.trustLevel === 'high').length} itens alta confiança
                   </div>
                 </div>
@@ -383,8 +383,8 @@ export function OptimizationResultPage() {
                   <div className="flex items-center gap-2">
                     <AlertTriangleIcon className="size-[18px] text-[var(--ds-warning)]" />
                     <div>
-                      <div className="text-[12px] text-[var(--ds-warning)]">Avisos</div>
-                      <div className="text-[13.5px] font-semibold">
+                      <div className="text-xs text-[var(--ds-warning)]">Avisos</div>
+                      <div className="text-sm font-semibold">
                         {missingSelections.length} {missingSelections.length === 1 ? 'item indisponível' : 'itens indisponíveis'}
                       </div>
                     </div>
@@ -404,22 +404,22 @@ export function OptimizationResultPage() {
 
         <div className="sticky top-[86px] grid gap-4 self-start">
           <Card className="rounded-2xl p-4">
-            <div className="font-heading text-[15px] font-bold">Plano de compras</div>
-            <div className="mb-3 text-[12.5px] text-muted-foreground">
+            <div className="font-heading text-base font-bold">Plano de compras</div>
+            <div className="mb-3 text-xs text-muted-foreground">
               {storePlan.length} {storePlan.length === 1 ? 'parada' : 'paradas'}
               {lastStopDistanceKm != null ? ` · até ${lastStopDistanceKm.toFixed(1)} km` : ''}
             </div>
             {storePlan.map(([name, info], i) => (
               <div key={name} className={`flex items-center gap-2.5 py-2.5 ${i ? 'border-t border-border' : ''}`}>
                 <span
-                  className="flex size-[26px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white"
+                  className="flex size-[26px] shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
                   style={{ background: i === 0 ? 'var(--ds-primary)' : '#0c3f3a' }}
                 >
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-semibold">{name}</div>
-                  <div className="text-[11.5px] text-muted-foreground">
+                  <div className="text-sm font-semibold">{name}</div>
+                  <div className="text-xs text-muted-foreground">
                     {info.neighborhood ?? ''}{info.distanceKm != null ? ` · ${info.distanceKm.toFixed(1)} km` : ''}
                   </div>
                 </div>
@@ -435,13 +435,13 @@ export function OptimizationResultPage() {
             <div className="rounded-2xl border border-[var(--ds-critical-border)] bg-[var(--ds-critical-soft)] p-4">
               <div className="flex items-center gap-2">
                 <XCircleIcon className="size-[17px] text-[var(--ds-critical)]" />
-                <span className="text-[14px] font-bold text-[var(--ds-critical)]">
+                <span className="text-sm font-bold text-[var(--ds-critical)]">
                   {missingSelections.length} {missingSelections.length === 1 ? 'item indisponível' : 'itens indisponíveis'}
                 </span>
               </div>
               <ul className="mt-2 space-y-1">
                 {missingSelections.map((s) => (
-                  <li key={s.shoppingListItemId} className="text-[13px] text-muted-foreground">
+                  <li key={s.shoppingListItemId} className="text-sm text-muted-foreground">
                     · {s.shoppingListItemName}
                   </li>
                 ))}

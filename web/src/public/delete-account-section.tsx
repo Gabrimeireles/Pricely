@@ -52,8 +52,8 @@ export function DeleteAccountSection() {
     return (
       <div className="flex items-center gap-3.5 py-3">
         <div className="flex-1">
-          <div className="text-[14px] font-semibold">Excluir conta</div>
-          <div className="text-[12.5px] text-muted-foreground">
+          <div className="text-sm font-semibold">Excluir conta</div>
+          <div className="text-xs text-muted-foreground">
             Apaga a conta, as listas, as notas e as preferências. Não dá para
             desfazer.
           </div>
@@ -71,8 +71,8 @@ export function DeleteAccountSection() {
 
   return (
     <form className="grid gap-3 py-3" onSubmit={submit}>
-      <div className="text-[14px] font-semibold">Excluir conta</div>
-      <p className="text-[12.5px] text-muted-foreground">
+      <div className="text-sm font-semibold">Excluir conta</div>
+      <p className="text-xs text-muted-foreground">
         Isso apaga a sua conta, listas, notas enviadas, localizações,
         preferências e aparelhos cadastrados. Os preços das notas continuam nas
         ofertas, sem o seu nome. Para confirmar, digite a sua senha.
@@ -86,7 +86,7 @@ export function DeleteAccountSection() {
         required
       />
       {error ? (
-        <p role="alert" className="text-[12.5px] text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : null}

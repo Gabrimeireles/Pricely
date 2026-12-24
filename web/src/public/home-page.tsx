@@ -11,6 +11,7 @@ import {
 import { StatusBadge } from '@/components/design-system';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { OfferCard } from '@/components/shopper/offer-card';
 import { StoreMap } from '@/components/shopper/store-map';
 import { SectionTitle } from '@/components/shopper/section';
@@ -24,7 +25,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const { city, radius, openCoverage } = useLocationCtx();
   const { lists, cityId, locationPreferences } = usePricely();
-  const { offers } = useRegionOffers({ pageSize: 4, radius, useLocation: true });
+  const { offers, isLoading: offersLoading } = useRegionOffers({ pageSize: 4, radius, useLocation: true });
   const coverage = useCoveragePreview({ radius });
   const mapEstablishments = coverage.establishments;
   const storeCount = coverage.storeCount ?? city.stores;
@@ -50,13 +51,13 @@ export function HomePage() {
         <div className="bg-brand-band overflow-hidden rounded-3xl px-7 py-6 text-white">
           <div className="flex flex-wrap items-center gap-6">
             <div className="min-w-60 flex-1">
-              <div className="flex items-center gap-1.5 text-[12.5px] font-semibold opacity-85">
+              <div className="flex items-center gap-1.5 text-xs font-semibold opacity-85">
                 <SparklesIcon className="size-3.5 text-[var(--ds-savings-border)]" /> Próximo melhor passo
               </div>
-              <h1 className="mt-1.5 font-heading text-[27px] font-bold tracking-tight text-balance">
+              <h1 className="mt-1.5 font-heading text-3xl font-bold tracking-tight text-balance">
                 Continue sua lista e otimize preços
               </h1>
-              <p className="mt-1.5 text-[14.5px] opacity-90">
+              <p className="mt-1.5 text-sm opacity-90">
                 {latestList
                   ? `Sua lista "${latestList.name}" tem ${itemCount} ${itemCount === 1 ? 'item' : 'itens'}. A última otimização economizou R$ ${savings.toFixed(2).replace('.', ',')}.`
                   : 'Crie sua primeira lista e descubra quanto você pode economizar.'}
@@ -88,11 +89,11 @@ export function HomePage() {
             </div>
             {savings > 0 && (
               <div className="px-1.5 text-center">
-                <div className="text-[12.5px] opacity-80">Economia estimada</div>
-                <div className="font-heading text-[40px] font-extrabold leading-tight text-[var(--ds-savings-border)]">
+                <div className="text-xs opacity-80">Economia estimada</div>
+                <div className="font-heading text-4xl font-extrabold leading-tight text-[var(--ds-savings-border)]">
                   R$ {savings.toFixed(2).replace('.', ',')}
                 </div>
-                <div className="text-[12.5px] opacity-80">última lista otimizada</div>
+                <div className="text-xs opacity-80">última lista otimizada</div>
               </div>
             )}
           </div>
@@ -125,8 +126,8 @@ export function HomePage() {
                 <ListChecksIcon className="size-[19px]" />
               </span>
               <div className="flex-1">
-                <div className="text-[12.5px] text-muted-foreground">Lista ativa</div>
-                <div className="font-heading text-[17px] font-bold">
+                <div className="text-xs text-muted-foreground">Lista ativa</div>
+                <div className="font-heading text-lg font-bold">
                   {latestList?.name ?? 'Nenhuma lista'}
                 </div>
               </div>
@@ -147,7 +148,7 @@ export function HomePage() {
                     style={{ width: itemCount ? `${(optimizedCount / itemCount) * 100}%` : '0%' }}
                   />
                 </div>
-                <div className="mt-1.5 flex justify-between text-[12.5px]">
+                <div className="mt-1.5 flex justify-between text-xs">
                   <span className="text-primary">{itemCount} {itemCount === 1 ? 'item' : 'itens'} na lista</span>
                   <span className="text-muted-foreground">
                     {latestList.latestOptimizationStatus === 'completed' ? 'Otimizada' : 'Pronta para otimizar'}
@@ -169,8 +170,8 @@ export function HomePage() {
                 <MapPinIcon className="size-[19px]" />
               </span>
               <div className="flex-1">
-                <div className="text-[12.5px] text-muted-foreground">Lojas perto de você</div>
-                <div className="font-heading text-[17px] font-bold">{storeCount} {storeCount === 1 ? 'loja' : 'lojas'} em até {radius} km</div>
+                <div className="text-xs text-muted-foreground">Lojas perto de você</div>
+                <div className="font-heading text-lg font-bold">{storeCount} {storeCount === 1 ? 'loja' : 'lojas'} em até {radius} km</div>
               </div>
               <StatusBadge tone="location">Até {radius} km</StatusBadge>
             </div>
@@ -186,16 +187,22 @@ export function HomePage() {
           <SectionTitle action="Ver todas as ofertas" onAction={() => navigate('/ofertas')}>
             {activeLocation?.latitude ? `Ofertas próximas (${radius} km)` : 'Ofertas recomendadas para você'}
           </SectionTitle>
-          {offers.length === 0 ? (
+          {offersLoading && offers.length === 0 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-40 rounded-2xl" />
+              ))}
+            </div>
+          ) : offers.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">
               <StoreIcon className="size-8 opacity-30" />
-              <p className="text-[14px]">
+              <p className="text-sm">
                 {activeLocation?.latitude
                   ? `Nenhuma oferta encontrada no raio de ${radius} km`
                   : 'Nenhuma oferta disponível no momento'}
               </p>
               {!activeLocation?.latitude && (
-                <p className="text-[12.5px] opacity-70">Configure sua localização para ver ofertas próximas</p>
+                <p className="text-xs opacity-70">Configure sua localização para ver ofertas próximas</p>
               )}
             </div>
           ) : (
