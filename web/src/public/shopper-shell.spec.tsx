@@ -98,4 +98,11 @@ describe('ShopperShell', () => {
     renderShellAt('/');
     expect(screen.queryByText('Escolha sua cidade')).toBeNull();
   });
+
+  it('does not advertise a Premium plan that cannot be bought', () => {
+    resetPricely({ isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp' });
+    renderShellAt('/');
+    expect(screen.queryByText('Pricely Plus')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Conhecer' })).toBeNull();
+  });
 });

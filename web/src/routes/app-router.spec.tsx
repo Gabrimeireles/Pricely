@@ -171,6 +171,16 @@ describe('application routes', () => {
     expect(screen.getAllByLabelText('Pricely').length).toBeGreaterThan(0);
   });
 
+  it('offers no sign-in controls or claims the product cannot back', async () => {
+    await renderRoute('/entrar');
+    await screen.findAllByText('Sua conta para comprar melhor');
+
+    // Sem OAuth, sem fluxo de redefinição, sem sessão persistente opcional e sem dado de uso: não prometa.
+    for (const text of [/Google/, /Esqueci minha senha/, /Lembrar de mim/, /Milh[oõ]es de brasileiros/, /tempo real/, /Termos de Uso/]) {
+      expect(screen.queryByText(text)).toBeNull();
+    }
+  });
+
   it('blocks the admin overview route for a non-admin session', async () => {
     await renderRoute('/dashboard');
 

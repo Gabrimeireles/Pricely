@@ -166,15 +166,15 @@ const optimizationModeCopy: Record<
   local: {
     title: 'Uma loja perto de mim',
     summary:
-      'Modo legado: usa a semantica de uma loja local quando houver localizacao salva.',
+      'Modo legado: usa a lógica de uma loja local quando houver localização salva.',
     tradeoff: 'Mantido apenas por compatibilidade com listas antigas.',
   },
   local_unique: {
     title: 'Uma loja perto de mim',
     summary:
-      'Prepara a compra em uma unica loja dentro do raio local configurado.',
+      'Prepara a compra em uma única loja dentro do raio local configurado.',
     tradeoff:
-      'Exige localizacao salva e pode priorizar cobertura antes do menor preco total.',
+      'Exige localização salva e pode priorizar cobertura antes do menor preço total.',
   },
   global_unique: {
     title: 'Uma loja na cidade',
@@ -337,8 +337,8 @@ function RequireAuthentication({
           <AlertTitle>Selecione uma cidade para continuar</AlertTitle>
           <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Voce pode escolher sua cidade para ver ofertas e lojas
-              disponiveis.
+              Você pode escolher sua cidade para ver ofertas e lojas
+              disponíveis.
             </span>
             <Button
               className="w-fit"
@@ -376,18 +376,18 @@ function RequireAuthentication({
                       ? 'Acompanhe suas notas'
                       : 'Salve e organize suas listas',
                     copy: isReceiptRoute
-                      ? 'Veja status, revisao e liberacao em tempo real.'
+                      ? 'Veja o status, a revisão e a liberação de cada nota.'
                       : 'Acesse suas listas quando quiser.',
                   },
                   {
                     icon: SmartphoneIcon,
                     title: 'Continue no celular',
-                    copy: 'Suas listas e preferencias ficam sincronizadas no app.',
+                    copy: 'Suas listas e preferências ficam sincronizadas no app.',
                   },
                   {
                     icon: MapPinIcon,
                     title: 'Compare preços por loja',
-                    copy: 'Receba sugestoes das melhores lojas perto de voce.',
+                    copy: 'Receba sugestões das melhores lojas perto de você.',
                   },
                 ].map((item) => (
                   <div className="flex gap-3" key={item.title}>
@@ -409,7 +409,7 @@ function RequireAuthentication({
                 <InfoIcon className="size-4" />
                 <AlertTitle>Dica</AlertTitle>
                 <AlertDescription>
-                  Sem uma conta, voce pode ver ofertas da cidade, mas nao
+                  Sem uma conta, você pode ver ofertas da cidade, mas não
                   consegue salvar suas listas.
                 </AlertDescription>
               </Alert>
@@ -479,9 +479,9 @@ function RequireAuthentication({
 
               <CardContent className="grid gap-3 p-5 lg:p-6">
               <div>
-                <h2 className="text-xl font-semibold">Depois que voce entrar</h2>
+                <h2 className="text-xl font-semibold">Depois que você entrar</h2>
                 <p className="text-sm text-muted-foreground">
-                  Voce podera ver e gerenciar:
+                  Você poderá ver e gerenciar:
                 </p>
               </div>
               {[
@@ -521,24 +521,18 @@ function RequireAuthentication({
                   ) : null}
                 </div>
               ))}
-              <Alert className="border-[var(--ds-info-border)] bg-[var(--ds-info-soft)]">
+              <Alert className="border-[var(--ds-location-border)] bg-[var(--ds-location-soft)]">
                 <ShieldCheckIcon className="size-4" />
-                <AlertTitle>Seus dados estao seguros</AlertTitle>
+                <AlertTitle>Sua senha fica protegida</AlertTitle>
                 <AlertDescription>
-                  Usamos tecnologia para proteger suas informacoes e sua
-                  privacidade.
+                  Guardamos só um hash da senha, e ela nunca aparece nos
+                  registros do sistema.
                 </AlertDescription>
               </Alert>
             </CardContent>
           </div>
         </Card>
 
-        <Alert className="justify-center border-primary/25 bg-primary/10 text-center">
-          <AlertDescription className="font-medium text-primary">
-            Milhoes de brasileiros ja usam o Pricely para economizar tempo e
-            dinheiro. Junte-se a eles!
-          </AlertDescription>
-        </Alert>
         <CitySelectionDialog
           cityId={cityId}
           cities={cities}
@@ -570,7 +564,6 @@ function AuthCard({
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -634,12 +627,12 @@ function AuthCard({
                 {
                   icon: ReceiptTextIcon,
                   title: 'Receber status de nota fiscal',
-                  copy: 'Acompanhe a analise da sua nota fiscal em tempo real.',
+                  copy: 'Acompanhe a análise da sua nota fiscal, do envio à liberação.',
                 },
                 {
                   icon: MapPinIcon,
                   title: 'Preservar cidade e localização',
-                  copy: 'Mantenha suas preferencias para resultados mais precisos.',
+                  copy: 'Mantenha suas preferências para resultados mais precisos.',
                 },
               ].map((benefit) => (
                 <div className="flex gap-4" key={benefit.title}>
@@ -660,8 +653,8 @@ function AuthCard({
             <div className="mt-auto flex gap-3 text-sm text-muted-foreground">
               <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
-                Seus dados estao seguros. Usamos tecnologia para proteger suas
-                informacoes e sua privacidade.
+                Guardamos só um hash da sua senha, e ela nunca aparece nos
+                registros do sistema.
               </span>
             </div>
           </CardContent>
@@ -747,22 +740,6 @@ function AuthCard({
                 </Field>
               </FieldGroup>
 
-              {!isSignUp ? (
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <label className="flex items-center gap-2 text-muted-foreground">
-                    <input
-                      checked={rememberMe}
-                      className="size-4 rounded border-border"
-                      onChange={(event) => setRememberMe(event.target.checked)}
-                      type="checkbox"
-                    />
-                    Lembrar de mim
-                  </label>
-                  <Button className="px-0" size="sm" type="button" variant="link">
-                    Esqueci minha senha
-                  </Button>
-                </div>
-              ) : null}
 
               {error ? (
                 <Alert variant="destructive">
@@ -781,17 +758,6 @@ function AuthCard({
               </Button>
             </form>
 
-            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <Separator className="flex-1" />
-              ou
-              <Separator className="flex-1" />
-            </div>
-
-            <Button className="h-12 gap-3" type="button" variant="outline">
-              <span className="font-semibold text-blue-600">G</span>
-              Continuar com Google
-            </Button>
-
             <p className="text-center text-sm text-muted-foreground">
               {isSignUp ? 'Já tem conta?' : 'Ainda não tem conta?'}{' '}
               <Link
@@ -805,13 +771,9 @@ function AuthCard({
             <Separator />
 
             <p className="text-center text-xs text-muted-foreground">
-              Ao continuar, voce concorda com nossos{' '}
-              <Link className="text-primary" to="/">
-                Termos de Uso
-              </Link>{' '}
-              e{' '}
+              Ao continuar, você concorda com a nossa{' '}
               <Link className="text-primary" to="/privacidade">
-                Politica de Privacidade
+                Política de Privacidade
               </Link>
               .
             </p>

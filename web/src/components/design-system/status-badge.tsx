@@ -75,7 +75,7 @@ const statusPresets = {
     failed: { icon: XCircleIcon, label: 'Falhou', tone: 'critical' },
     cancelled: { icon: CircleIcon, label: 'Cancelado', tone: 'neutral' },
     delivered: { icon: CheckCircle2Icon, label: 'Entregue', tone: 'savings' },
-    completed: { icon: CheckCircle2Icon, label: 'Concluido', tone: 'savings' },
+    completed: { icon: CheckCircle2Icon, label: 'Concluído', tone: 'savings' },
   },
   receipt: {
     accepted: { icon: CheckCircle2Icon, label: 'Aceita', tone: 'savings' },
