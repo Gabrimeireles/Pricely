@@ -40,13 +40,15 @@ vi.mock('@/app/pricely-context', () => import('@/test/pricely-mock'));
 function arrangePricely({
   isAuthenticated = true,
   profileOverride = {},
+  cityId = 'campinas-sp',
 }: {
+  cityId?: string;
   isAuthenticated?: boolean;
   profileOverride?: Partial<ProfileSnapshot>;
 } = {}) {
   resetPricely({
     accessToken: 'token',
-    cityId: 'campinas-sp',
+    cityId,
     setCityId,
     currentUser: isAuthenticated
       ? {
@@ -253,6 +255,14 @@ describe('public pages', () => {
     expect(screen.getAllByText('Checklist').length).toBeGreaterThan(0);
     expect(screen.getByText('Nota fiscal')).toBeTruthy();
     expect(screen.getAllByText('Abrir checklist').length).toBeGreaterThan(0);
+  });
+
+  it('mostra a contagem de lojas da cidade carregada da API, não a do mock local', () => {
+    arrangePricely({ cityId: 'sao-paulo-sp' });
+    renderPublicPage(<ListsPage />);
+
+    expect(screen.getByText('2 lojas ativas')).toBeTruthy();
+    expect(screen.queryByText(/estabelecimentos ativos/)).toBeNull();
   });
 
   it('renders premium entitlement copy without free-plan messaging', () => {

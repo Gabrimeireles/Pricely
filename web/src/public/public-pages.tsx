@@ -1404,8 +1404,8 @@ export function ReceiptSubmissionPage() {
 }
 
 export function ListsPage() {
-  const { cityId, currentUser, lists, profile } = usePricely();
-  const currentCity = cityId ? getCityById(cityId) : null;
+  const { cities, cityId, currentUser, lists, profile } = usePricely();
+  const currentCity = cityId ? cities.find((city) => city.id === cityId) ?? null : null;
   const nextList =
     lists.find((list) => list.latestOptimizationStatus !== 'completed') ??
     lists[0];
@@ -1511,7 +1511,7 @@ export function ListsPage() {
               </CardTitle>
               <div className="text-sm text-muted-foreground">
                 {currentCity
-                  ? `${currentCity.activeStoreCount} estabelecimentos ativos`
+                  ? `${currentCity.activeStoreCount} loja${currentCity.activeStoreCount !== 1 ? 's' : ''} ativa${currentCity.activeStoreCount !== 1 ? 's' : ''}`
                   : 'Escolha a cidade para carregar cobertura e ofertas'}
               </div>
             </CardHeader>

@@ -63,7 +63,7 @@ const statusPresets = {
   },
   freshness: {
     fresh: { icon: CheckCircle2Icon, label: 'Atualizado', tone: 'savings' },
-    aging: { icon: Clock3Icon, label: 'Cobertura parcial', tone: 'warning' },
+    aging: { icon: Clock3Icon, label: 'Atualização pendente', tone: 'warning' },
     stale: { icon: AlertTriangleIcon, label: 'Dado antigo', tone: 'warning' },
     expired: { icon: XCircleIcon, label: 'Expirado', tone: 'critical' },
   },
@@ -86,10 +86,10 @@ const statusPresets = {
     low_confidence: { icon: AlertTriangleIcon, label: 'Baixa confianca', tone: 'warning' },
   },
   reward: {
-    eligible_pending: { icon: Clock3Icon, label: 'Reward pendente', tone: 'warning' },
-    granted: { icon: CheckCircle2Icon, label: 'Reward concedido', tone: 'savings' },
-    disabled: { icon: CircleIcon, label: 'Reward desativado', tone: 'neutral' },
-    rejected: { icon: XCircleIcon, label: 'Reward rejeitado', tone: 'critical' },
+    eligible_pending: { icon: Clock3Icon, label: 'Recompensa pendente', tone: 'warning' },
+    granted: { icon: CheckCircle2Icon, label: 'Recompensa concedida', tone: 'savings' },
+    disabled: { icon: CircleIcon, label: 'Recompensa desativada', tone: 'neutral' },
+    rejected: { icon: XCircleIcon, label: 'Recompensa rejeitada', tone: 'critical' },
   },
   severity: {
     critical: { icon: XCircleIcon, label: 'Crítico', tone: 'critical' },
