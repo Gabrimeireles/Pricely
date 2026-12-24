@@ -98,13 +98,8 @@ function SidebarFooter() {
     );
   }
 
-  return (
-    <div data-slot="sidebar-footer" className="mt-auto rounded-2xl bg-brand-band p-4 text-white">
-      <div className="font-heading text-[15px] font-bold">Pricely Plus</div>
-      <p className="mt-0.5 text-[12.5px] opacity-85">Mais cidades, alertas de preço e histórico estendido.</p>
-      <Button className="mt-3 w-full bg-white font-bold text-primary hover:bg-white/90">Conhecer</Button>
-    </div>
-  );
+  // Sem promo enquanto o Premium não estiver à venda: o botão não levava a lugar nenhum.
+  return null;
 }
 
 function Sidebar() {
