@@ -660,11 +660,17 @@ export function ShopperShell() {
   return (
     <Ctx.Provider value={ctx}>
       {canSyncGps && <SilentGpsSync onPosition={syncGpsPosition} />}
+      <a
+        href="#conteudo"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus:shadow"
+      >
+        Pular para o conteúdo
+      </a>
       <div className="flex h-screen overflow-hidden bg-background text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar />
-          <main className="flex-1 overflow-y-auto">
+          <main id="conteudo" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
             <div className="mx-auto max-w-[1280px] px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-7 lg:pb-14">
               <Outlet />
             </div>
