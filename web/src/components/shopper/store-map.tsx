@@ -187,7 +187,8 @@ function LeafletCanvas({ height = 360, center, radiusKm, establishments }: Props
     <div
       ref={containerRef}
       style={{ height }}
-      className="overflow-hidden rounded-2xl border border-border [&_.leaflet-container]:rounded-2xl"
+      // isolate: os z-index internos do Leaflet (400-1000) não passam por cima da barra inferior
+      className="isolate overflow-hidden rounded-2xl border border-border [&_.leaflet-container]:rounded-2xl"
     />
   );
 }

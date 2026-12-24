@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { profileSnapshot } from '@/app/mock-data';
 import { MonetaryPrivacyProvider } from '@/app/monetary-privacy-context';
 import { ThemeProvider } from '@/app/theme-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -104,5 +105,41 @@ describe('ShopperShell', () => {
     renderShellAt('/');
     expect(screen.queryByText('Pricely Plus')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Conhecer' })).toBeNull();
+  });
+
+  it('offers the bottom navigation with the five main destinations', () => {
+    resetPricely({ isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp', locationPreferencesLoaded: false });
+    renderShellAt('/');
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+    const links = Array.from(nav.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')]);
+    expect(links).toEqual([
+      ['Início', '/'],
+      ['Lista', '/listas'],
+      ['Ofertas', '/ofertas'],
+      ['Notas', '/notas'],
+    ]);
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe('Início');
+  });
+
+  it('reaches every other destination from the "Mais" sheet on mobile', async () => {
+    resetPricely({ isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp', locationPreferencesLoaded: false });
+    renderShellAt('/');
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Mais' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Mais' });
+    const links = Array.from(sheet.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/lojas', '/cupons', '/historico', '/configuracoes']);
+  });
+
+  it('words the premium balance as list credits with the right plural', () => {
+    const base = { isAuthenticated: true, isBootstrapping: false, cityId: 'sao-paulo-sp' };
+    const profile = (n: number) => ({ ...profileSnapshot, entitlementPlan: 'premium' as const, availableOptimizationTokens: n });
+    resetPricely({ ...base, profile: profile(3) });
+    renderShellAt('/');
+    expect(screen.getByText('3 créditos de lista')).toBeTruthy();
+    cleanup();
+    resetPricely({ ...base, profile: profile(1) });
+    renderShellAt('/');
+    expect(screen.getByText('1 crédito de lista')).toBeTruthy();
   });
 });

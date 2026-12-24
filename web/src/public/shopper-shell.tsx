@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -9,6 +10,8 @@ import {
   CoinsIcon,
   HomeIcon,
   ListChecksIcon,
+  LogOutIcon,
+  MenuIcon,
   MapPinIcon,
   MoonIcon,
   ReceiptTextIcon,
@@ -82,6 +85,7 @@ const NAV = [
 function SidebarFooter() {
   const { profile, isAuthenticated } = usePricely();
   const isPremium = isAuthenticated && profile.entitlementPlan === 'premium';
+  const credits = profile.availableOptimizationTokens;
 
   if (isPremium) {
     return (
@@ -92,7 +96,7 @@ function SidebarFooter() {
         </div>
         <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
           <ZapIcon className="size-3.5 text-primary" />
-          <span>{profile.availableOptimizationTokens} token{profile.availableOptimizationTokens !== 1 ? 's' : ''} disponíve{profile.availableOptimizationTokens !== 1 ? 'is' : 'l'}</span>
+          <span>{credits} {credits === 1 ? 'crédito' : 'créditos'} de lista</span>
         </div>
       </div>
     );
@@ -130,6 +134,95 @@ function Sidebar() {
       <SidebarFooter />
     </aside>
   );
+}
+
+const MOBILE_NAV = [
+  { to: '/', label: 'Início', icon: HomeIcon, end: true },
+  { to: '/listas', label: 'Lista', icon: ListChecksIcon },
+  { to: '/ofertas', label: 'Ofertas', icon: TagsIcon },
+  { to: '/notas', label: 'Notas', icon: ReceiptTextIcon },
+];
+// O que não cabe na barra inferior: tudo do NAV que não está nela.
+const MORE_NAV = NAV.filter((n) => !MOBILE_NAV.some((m) => m.to === n.to));
+
+function MobileNav() {
+  return (
+    <nav
+      aria-label="Navegação principal"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      {MOBILE_NAV.map((n) => (
+        <NavLink
+          key={n.to}
+          to={n.to}
+          end={n.end}
+          className={({ isActive }) =>
+            cn(
+              'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+              isActive ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
+            )
+          }
+        >
+          <n.icon className="size-[22px]" />
+          <span>{n.label}</span>
+        </NavLink>
+      ))}
+      <MoreMenu />
+    </nav>
+  );
+}
+
+function MoreMenu() {
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+  const active = MORE_NAV.some((n) => pathname.startsWith(n.to));
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        className={cn(
+          'flex min-h-[56px] min-w-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+          active ? 'font-semibold text-primary' : 'text-muted-foreground hover:text-foreground',
+        )}
+      >
+        <MenuIcon className="size-[22px]" />
+        <span>Mais</span>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <SheetHeader>
+          <SheetTitle>Mais</SheetTitle>
+        </SheetHeader>
+        <div className="grid gap-1 px-4">
+          {MORE_NAV.map((n) => (
+            <NavLink
+              key={n.to}
+              to={n.to}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium',
+                  isActive ? 'bg-[var(--ds-primary-soft)] text-primary' : 'text-foreground hover:bg-muted',
+                )
+              }
+            >
+              <n.icon className="size-5" />
+              {n.label}
+            </NavLink>
+          ))}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+const DESKTOP_QUERY = '(min-width: 1024px)';
+function subscribeDesktop(onChange: () => void) {
+  const mql = window.matchMedia(DESKTOP_QUERY);
+  mql.addEventListener('change', onChange);
+  return () => mql.removeEventListener('change', onChange);
+}
+// Abaixo de lg a barra inferior ocupa o canto de baixo: o aviso sobe para o topo.
+function useIsDesktop() {
+  return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP_QUERY).matches, () => true);
 }
 
 function CloseOnOutsideClick({ containerRef, onClose }: { containerRef: RefObject<HTMLElement | null>; onClose: () => void }) {
@@ -308,10 +401,11 @@ function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3.5 border-b border-border bg-card px-7 py-3">
-      <Button variant="outline" onClick={openCity} className="h-[42px] gap-2 rounded-xl text-[15px] font-semibold">
-        <MapPinIcon className="size-[17px] text-primary" /> {cityDisplay}
-        <ChevronDownIcon className="size-4 text-muted-foreground" />
+    <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-card px-3 py-2 md:flex-wrap md:gap-3.5 md:px-7 md:py-3">
+      <Button variant="outline" onClick={openCity} className="h-[42px] min-w-0 max-w-[55%] gap-2 rounded-xl text-[15px] font-semibold md:max-w-none">
+        <MapPinIcon className="size-[17px] shrink-0 text-primary" />
+        <span className="min-w-0 truncate">{cityDisplay}</span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
       </Button>
       <div className="hidden md:block">
         <RadiusSelect radius={radius} onChange={setRadius} />
@@ -324,7 +418,7 @@ function Topbar() {
         <StatusBadge tone="warning" icon={CheckCircle2Icon} label="Sem lojas próximas" />
       )}
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
         <Button
           variant="ghost"
           size="icon"
@@ -336,12 +430,15 @@ function Topbar() {
         </Button>
         {isAuthenticated && <NotificationBell accessToken={accessToken} />}
         {isAuthenticated ? (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1 md:gap-2.5">
             <Avatar className="size-9">
               <AvatarImage src="" alt={currentUser?.displayName ?? 'Usuário'} />
               <AvatarFallback className="bg-[var(--ds-primary-soft)] text-primary">{initials}</AvatarFallback>
             </Avatar>
-            <Button variant="ghost" size="sm" onClick={handleSignOut} className="text-muted-foreground">
+            <Button variant="ghost" size="icon" onClick={handleSignOut} aria-label="Sair" className="size-9 text-muted-foreground md:hidden">
+              <LogOutIcon className="size-[18px]" />
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleSignOut} className="hidden text-muted-foreground md:inline-flex">
               Sair
             </Button>
           </div>
@@ -402,6 +499,7 @@ function CEPInput({ onConfirm, onCancel }: { onConfirm: (cep: string) => void; o
 
 export function ShopperShell() {
   const location = useLocation();
+  const isDesktop = useIsDesktop();
   const {
     isAuthenticated,
     isBootstrapping,
@@ -562,12 +660,13 @@ export function ShopperShell() {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Topbar />
           <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-[1280px] px-7 py-6 pb-14">
+            <div className="mx-auto max-w-[1280px] px-4 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-7 lg:pb-14">
               <Outlet />
             </div>
           </main>
         </div>
       </div>
+      <MobileNav />
 
       <Dialog open={locationPromptOpen} onOpenChange={closeLocationPrompt}>
         <DialogContent className="max-w-sm rounded-3xl text-center">
@@ -628,7 +727,7 @@ export function ShopperShell() {
 
       <CityDialog open={cityOpen} onOpenChange={setCityOpen} current={city} onPick={handleCityPick} items={cityItems} />
       <CoverageDialog open={coverageOpen} onOpenChange={setCoverageOpen} city={city} radius={radius} />
-      <Toaster position="bottom-right" richColors />
+      <Toaster position={isDesktop ? 'bottom-right' : 'top-center'} richColors />
     </Ctx.Provider>
   );
 }
