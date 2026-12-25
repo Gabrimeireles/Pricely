@@ -6,6 +6,8 @@
 set -euo pipefail
 
 image=${1:?informe a imagem do backend}
+# Sem barra no nome, o proot-distro procura um registro em vez do arquivo.
+[ ! -f "$image" ] || image=$(realpath "$image")
 name=prova-backend
 port=${PORT:-3020}
 api=http://127.0.0.1:$port
