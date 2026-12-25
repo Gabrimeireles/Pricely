@@ -1,0 +1,130 @@
+name: Deploy Mi 9
+
+# Publica o homolog num aparelho ARM64 sem Docker. Ver docs/deployment/mi9-arm64.md.
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/deploy-mi9.yml
+      - scripts/prova-proot.sh
+      - backend/**
+      - web/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BACKEND_IMAGE: ghcr.io/gabrimeireles/pricely-backend
+  WEB_IMAGE: ghcr.io/gabrimeireles/pricely-web
+
+jobs:
+  build:
+    name: Build arm64 images
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build backend and web
+        run: |
+          set -euo pipefail
+          tag="sha-${GITHUB_SHA::7}-arm64"
+          source_label="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build --label "$source_label" -t "$BACKEND_IMAGE:$tag" backend
+          docker build --label "$source_label" -t "$WEB_IMAGE:$tag" \
+            --build-arg VITE_API_BASE_URL=__PRICELY_API_BASE_URL__ web
+          # Quem publica no aparelho troca este texto pela URL real; sem ele a troca não faz nada.
+          docker run --rm "$WEB_IMAGE:$tag" grep -rq __PRICELY_API_BASE_URL__ /usr/share/nginx/html
+          docker save "$BACKEND_IMAGE:$tag" | gzip -1 > backend.oci.tar.gz
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: backend-arm64
+          path: backend.oci.tar.gz
+          retention-days: 1
+          compression-level: 0
+      - name: Publish images
+        if: github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="sha-${GITHUB_SHA::7}-arm64"
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GHCR_TOKEN"
+          docker push "$BACKEND_IMAGE:$tag"
+          docker push "$WEB_IMAGE:$tag"
+
+  prova:
+    name: Prove backend under proot
+    runs-on: ubuntu-24.04-arm
+    needs: build
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: backend-arm64
+      - name: Install proot and proot-distro
+        env:
+          # O proot 5.1.0 do Ubuntu 24.04 não traduz statx: a imagem não enxerga os próprios arquivos.
+          PROOT_DEB: https://launchpad.net/ubuntu/+archive/primary/+files/proot_5.4.0-3_arm64.deb
+          PROOT_SHA256: b7408110dec5287acf5ff6dc62c53691f758ddf6626ad5df2693e4c11665a796
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/proot.deb" "$PROOT_DEB"
+          echo "$PROOT_SHA256  $RUNNER_TEMP/proot.deb" | sha256sum -c -
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "$RUNNER_TEMP/proot.deb"
+          proot --version
+          python3 -m venv "$RUNNER_TEMP/pd"
+          "$RUNNER_TEMP/pd/bin/pip" install -q proot-distro==5.12.0
+          echo "$RUNNER_TEMP/pd/bin" >>"$GITHUB_PATH"
+      - name: Migrate, start and exercise the backend inside proot
+        run: scripts/prova-proot.sh backend.oci.tar.gz
+
+  deploy:
+    name: Deploy to Mi 9
+    runs-on: ubuntu-24.04
+    needs: [build, prova]
+    # MI9_DEPLOY precisa ser variável do REPOSITÓRIO: as do environment não valem no `if` do job.
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.MI9_DEPLOY == 'true'
+    environment: mi9
+    permissions: {}
+    concurrency:
+      group: deploy-mi9
+      cancel-in-progress: false
+    steps:
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+      - name: Deploy over SSH
+        env:
+          SSH_HOST: ${{ secrets.MI9_SSH_HOST }}
+          SSH_USER: ${{ secrets.MI9_SSH_USER }}
+          SSH_PORT: ${{ secrets.MI9_SSH_PORT }}
+          SSH_KEY: ${{ secrets.MI9_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.MI9_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$SSH_KEY" >"$RUNNER_TEMP/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >"$RUNNER_TEMP/known_hosts"
+          ssh -i "$RUNNER_TEMP/key" -p "$SSH_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=30 \
+            -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            "$SSH_USER@$SSH_HOST" "deploy pricely ${GITHUB_SHA::7}"
