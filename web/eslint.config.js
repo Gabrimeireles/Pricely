@@ -64,6 +64,13 @@ export default tseslint.config(
     files: ['src/**/use-mount-effect.ts'],
     rules: { 'react-hooks/exhaustive-deps': 'off' },
   },
+  {
+    // Sem isto, qualquer `// eslint-disable` anula os banimentos: a regra do projeto viraria
+    // sugestão. Hoje o código tem zero diretivas inline, então ligar não cria dívida.
+    // Precisa de uma diretiva de verdade? Tire a regra do ban, com revisão, em vez de calá-la.
+    // SEM `files:` de propósito: com escopo em src/** o bypass seguia aberto em e2e/** e em .js.
+    linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' },
+  },
   ...agentBans,
   {
     files: ['src/**/*.spec.{ts,tsx}'],
