@@ -1,4 +1,7 @@
 {
+  "profile": "product",
+  "profileWhy": "Usuários reais, dados pessoais (e-mail, notas fiscais), apps nas lojas e deploy em homolog. Liga o merge-gate completo.",
+  "lintOnEdit": true,
   "observability": {
     "level": 4,
     "why": "Produção com usuários; API, Postgres (Prisma), Redis/BullMQ no caminho crítico; requisições falhando sem causa visível já aconteceram.",

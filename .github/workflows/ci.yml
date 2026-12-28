@@ -28,6 +28,26 @@ jobs:
           if grep -R "pull_request_target:" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
           if grep -R "permissions: write-all" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
           if grep -R "contents: write" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
+      - name: Lint workflows and shell scripts
+        shell: bash
+        env:
+          # Fixado por versão e checksum, como o proot.deb em deploy-mi9.yml.
+          ACTIONLINT_VERSION: 1.7.7
+          ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
+        run: |
+          set -euo pipefail
+          tgz="$RUNNER_TEMP/actionlint.tar.gz"
+          url="https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION"
+          curl -fsSL -o "$tgz" "$url/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" actionlint
+          # O binário vem na imagem do runner. Com set -e, se sumir o job cai aqui em vez de
+          # seguir com -shellcheck "" e deixar de olhar dentro dos blocos `run:`.
+          # (Comentário não pode começar com a palavra do linter: vira diretiva.)
+          sc=$(command -v shellcheck)
+          "$RUNNER_TEMP/actionlint" -shellcheck "$sc"
+          # .specify/ é ferramenta vendorizada do spec-kit: upstream reescreve, não é nossa para corrigir.
+          git ls-files -z '*.sh' ':!:.specify/**' | xargs -0 -r shellcheck
       - name: Check dependency install integrity
         shell: bash
         run: |
