@@ -38,6 +38,13 @@ module.exports = tseslint.config(
       },
     },
   },
+  {
+    // Sem isto, qualquer `// eslint-disable` anula os banimentos: a regra do projeto viraria
+    // sugestão. Hoje o código tem zero diretivas inline, então ligar não cria dívida.
+    // Precisa de uma diretiva de verdade? Tire a regra do ban, com revisão, em vez de calá-la.
+    files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}', 'scripts/**/*.mjs'],
+    linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' },
+  },
   // Node 22+ carrega ESM via require.
   ...require('./eslint.agent-bans.mjs').default,
 );

@@ -25,7 +25,8 @@ jobs:
           grep -Eq '^permissions:$' .github/workflows/ci.yml
           grep -Eq '^  contents: read$' .github/workflows/ci.yml
           # `! cmd` não dispara set -e: com ele estes checks nunca falhavam (actionlint SC2251).
-          if grep -R "pull_request_target:" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
+          # Sem os dois-pontos, para pegar também a forma de lista em `on:`, que escapava.
+          if grep -R "pull_request_target" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
           if grep -R "permissions: write-all" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
           if grep -R "contents: write" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
       - name: Lint workflows and shell scripts
@@ -52,8 +53,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -q "npm ci" .github/workflows/ci.yml
-          grep -q "flutter pub get" .github/workflows/ci.yml
+          # Ancorado no passo de verdade: `grep -q "npm ci"` casava com a própria linha deste
+          # check e passava mesmo sem nenhum `npm ci` no arquivo.
+          grep -qE '^ +run: npm ci$' .github/workflows/ci.yml
+          grep -qE '^ +run: flutter pub get$' .github/workflows/ci.yml
 
   backend:
     runs-on: ubuntu-latest
