@@ -15,6 +15,12 @@ on:
       - web/**
   workflow_dispatch:
 
+# Um run por ref de cada vez: sem isto dois pushes na master correm em paralelo e o
+# deploy que terminar por último pode deixar o aparelho no commit mais velho.
+concurrency:
+  group: deploy-mi9-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -95,6 +101,8 @@ jobs:
     name: Deploy to Mi 9
     runs-on: ubuntu-24.04
     needs: [build, prova]
+    # O comando remoto não tem timeout próprio: sem isto um aparelho travado segura o job por horas.
+    timeout-minutes: 20
     # MI9_DEPLOY precisa ser variável do REPOSITÓRIO: as do environment não valem no `if` do job.
     if: >-
       github.ref == 'refs/heads/master' &&
@@ -102,9 +110,6 @@ jobs:
       vars.MI9_DEPLOY == 'true'
     environment: mi9
     permissions: {}
-    concurrency:
-      group: deploy-mi9
-      cancel-in-progress: false
     steps:
       - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
         with:

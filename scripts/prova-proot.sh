@@ -20,7 +20,8 @@ cleanup() {
   # kill comum não derruba o proot: o servidor ficaria órfão segurando a porta.
   [ -z "$server" ] || { proot-distro kill "$name" >/dev/null 2>&1 || true; wait "$server" 2>/dev/null || true; }
   [ "$status" -eq 0 ] || tail -n 80 "$log"
-  [ ${#containers[@]} -eq 0 ] || docker rm -f "${containers[@]}" >/dev/null
+  # || true: um id vazio (docker run que falhou) faria o rm abortar o trap e vazar o proot e o log.
+  [ ${#containers[@]} -eq 0 ] || docker rm -f "${containers[@]}" >/dev/null || true
   proot-distro remove "$name" >/dev/null 2>&1 || true
   rm -f "$log"
 }
@@ -33,6 +34,8 @@ if [ -z "${DATABASE_URL:-}" ]; then
   DATABASE_URL="postgresql://postgres:$password@127.0.0.1:5432/pricely?schema=public"
   # -h 127.0.0.1: durante o initdb o Postgres só ouve no socket.
   timeout 60 sh -c "until docker exec ${containers[0]} pg_isready -q -h 127.0.0.1; do sleep 1; done"
+  # O job de otimização falharia por Redis ainda fechado, não por regressão.
+  timeout 60 sh -c "until docker exec ${containers[1]} redis-cli ping >/dev/null; do sleep 1; done"
 fi
 
 # Sem isto o proot sai 255 sem mensagem em alguns kernels.
