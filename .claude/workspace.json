@@ -26,5 +26,17 @@
     "workflow": "deploy-mi9.yml",
     "branch": "master",
     "why": "deploy-homolog-server.yml virou manual em #585 (máquina amd64 desligada, #535); quem roda no push da master agora é o deploy-mi9."
+  },
+  "plugins": {
+    "playwright": {
+      "enabled": true,
+      "proven": false,
+      "why": "conectado mas sem navegador utilizavel nesta maquina: o MCP pede /opt/google/chrome/chrome, o playwright 1.59.1 do projeto quer o build 1217 e o cache tem 1260, e o binario baixado falha por 5 libs de sistema (libnspr4, libnss3, libnssutil3, libsmime3, libasound2). Conserto: npx playwright install-deps (precisa de sudo). A CI nao mascara: o job web-e2e roda npx playwright install ele mesmo."
+    },
+    "serena": {
+      "enabled": true,
+      "proven": true,
+      "why": "uvx 0.14.0 instalado; MCP conectado e as ferramentas responderam nesta sessao"
+    }
   }
 }
