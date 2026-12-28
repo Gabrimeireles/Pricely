@@ -4,7 +4,7 @@ Stack, scripts e estrutura: veja os `package.json`, `pubspec.yaml` e `.github/wo
 
  - Default execution workflow: each task should complete the cycle `issue -> branch -> implementation -> validation -> commit -> PR` before moving to the next task, unless the plan explicitly groups tasks into a single delivery unit.
  - Branch workflow: publish each task branch and open its PR straight into `master`. `master` is protected: pushing to it directly is refused, so every change goes through a PR with the five CI checks green.
- - A push to `master` builds and publishes the arm64 images (`deploy-mi9.yml`). The device deploy stays off until the `MI9_DEPLOY` variable exists (#584). `deploy-homolog-server.yml` is manual only (#585) and targets the amd64 machine, which is powered off (#535). The `homolog` branch is obsolete and receives nothing.
+ - A push to `master` builds and publishes the arm64 images (`deploy-mi9.yml`). The device deploy stays off until the `MI9_DEPLOY` variable is `true` (#584); the job's `if` compares the value, so creating it is not enough. `deploy-homolog-server.yml` is manual only (#585) and targets the amd64 machine, which is powered off (#535). The `homolog` branch is obsolete and receives nothing.
  - Issue closing: the PR into `master` carries `Closes #<issue>`.
  - Before `gh pr create` or `gh pr merge`, run `/merge-gate`; the agent hook refuses both without its report for the current commit.
 <!-- MANUAL ADDITIONS END -->
@@ -17,7 +17,7 @@ recusar — ver o arquivo existir não conta.
 
 | Regra | Quem garante | Visto recusando |
 |---|---|---|
-| Toda mudança na `master` passa por PR com os 5 checks da CI verdes | proteção da branch no GitHub, com `enforce_admins` (é ela que torna obrigatório o caminho de PR em que todas as linhas abaixo rodam: o `ci.yml` só dispara em `pull_request`) | 2026-12-28: `git push origin <branch>:master` recusado com `GH006: Protected branch update failed`, "Changes must be made through a pull request", "5 of 5 required status checks are expected"; a `master` remota ficou intacta. **Ressalva:** é configuração do repositório, não arquivo versionado — se alguém desligar, nada no repo percebe |
+| Toda mudança na `master` passa por PR com os 5 checks da CI verdes | proteção da branch no GitHub, com `enforce_admins` (é ela que torna obrigatório o caminho de PR em que todas as linhas abaixo rodam: o `ci.yml` não dispara em push, só em `pull_request` e à mão) | 2026-12-28: `git push origin <branch>:master` recusado com `GH006: Protected branch update failed`, "Changes must be made through a pull request", "5 of 5 required status checks are expected"; a `master` remota ficou intacta. **Ressalva:** é configuração do repositório, não arquivo versionado — se alguém desligar, nada no repo percebe |
 | `/merge-gate` antes de `gh pr create` e `gh pr merge` (inclusive por `gh api`/`curl`) | hook `bash-guard`: exige `.git/merge-gate/<branch>.md` com `head:` igual ao commit, campos completos e `Confiança` acima de BAIXA | 2026-12-28: recusou relatório fora do formato no #579, e `gate-check --merge 581` recusou por falta de parecer |
 | Parecer do `pipelines:verifier` para o commit do PR antes do merge | hook `handback-check`, que grava `merge-gate/pareceres.md` a partir do relato do agente | 2026-12-28 (#579, #581) |
 | Checks do PR verdes antes do merge, mesmo com `--auto` | hook `bash-guard` | 2026-12-28, só pelo teste do próprio hook (`bash-guard.test.sh`); ainda não com um PR vermelho de verdade |
