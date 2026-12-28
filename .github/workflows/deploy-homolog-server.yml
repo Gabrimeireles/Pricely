@@ -1,9 +1,9 @@
 name: Deploy Homolog Server
 
+# Sem gatilho de push: a máquina amd64 está desligada desde 2026-07-08 (#535) e o workflow
+# falhava a cada push, somando 23 comentários automáticos na issue até o alarme virar ruído.
+# O homolog está migrando para o aparelho ARM (#584). Para reverter, devolva o bloco `push:`.
 on:
-  push:
-    branches:
-      - master
   workflow_dispatch:
     inputs:
       reset_database:
