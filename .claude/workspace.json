@@ -23,7 +23,8 @@
     "offersVolume": "50k ofertas (scripts/perf/offers-volume.sql), npm run perf:bench: mediana ~240 ms na listagem, ~340 ms na busca ampla (2026-12-22, após #526)"
   },
   "deploy": {
-    "workflow": "deploy-homolog-server.yml",
-    "branch": "master"
+    "workflow": "deploy-mi9.yml",
+    "branch": "master",
+    "why": "deploy-homolog-server.yml virou manual em #585 (máquina amd64 desligada, #535); quem roda no push da master agora é o deploy-mi9."
   }
 }
