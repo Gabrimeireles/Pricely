@@ -26,9 +26,13 @@ jobs:
           grep -Eq '^  contents: read$' .github/workflows/ci.yml
           # `! cmd` não dispara set -e: com ele estes checks nunca falhavam (actionlint SC2251).
           # Sem os dois-pontos, para pegar também a forma de lista em `on:`, que escapava.
-          if grep -R "pull_request_target" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
-          if grep -R "permissions: write-all" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
-          if grep -R "contents: write" .github/workflows --include='*.yml' | grep -v "grep -R"; then exit 1; fi
+          # *.y*ml: o GitHub executa .yaml igual, e o --include antigo só via .yml.
+          # -E tolera aspas e espaços extras nos valores: as duas variações escapavam antes.
+          # Nenhum comentário aqui pode citar os literais procurados: viram falso positivo.
+          wf=(.github/workflows --include='*.y*ml')
+          if grep -RE "pull_request_target" "${wf[@]}" | grep -v 'grep -RE'; then exit 1; fi
+          if grep -RE 'permissions: *"?write-all"?' "${wf[@]}" | grep -v 'grep -RE'; then exit 1; fi
+          if grep -RE 'contents: +"?write"?' "${wf[@]}" | grep -v 'grep -RE'; then exit 1; fi
       - name: Lint workflows and shell scripts
         shell: bash
         env:
