@@ -26,5 +26,17 @@
     "workflow": "deploy-mi9.yml",
     "branch": "master",
     "why": "deploy-homolog-server.yml virou manual em #585 (máquina amd64 desligada, #535); quem roda no push da master agora é o deploy-mi9."
+  },
+  "plugins": {
+    "playwright": {
+      "enabled": true,
+      "proven": false,
+      "why": "Conectado, sem navegador utilizavel nesta maquina (ubuntu26.04): o MCP pede /opt/google/chrome/chrome; o playwright 1.59.1 do projeto quer o build 1217 e o cache tem o 1260 (veio do playwright-core de outro projeto); e nenhum dos dois builds executa, por 5 libs ausentes (libnspr4, libnss3, libnssutil3, libsmime3, libasound.so.2) — conferido tambem num 1217 recem-baixado, entao baixar nao resolve. DOIS comandos obvios NAO funcionam aqui, os dois conferidos: (1) `npx playwright install-deps` responde 'Cannot install dependencies for ubuntu26.04-x64' e sai com codigo 0, instalando nada e parecendo sucesso; (2) `npx playwright install chromium` responde 'Playwright does not support chromium on ubuntu26.04-x64' e sai 1. O que funciona, conferido: `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npx playwright install chromium` baixa o 1217 (exit 0). Falta, e NAO foi verificado por precisar de sudo: `sudo apt-get install libnss3 libnspr4 libasound2t64` (libasound2 sem o t64 nao tem candidato nesta versao; libnssutil3 e libsmime3 vem no libnss3) — mas a ESCOLHA dos tres pacotes esta confirmada: baixados com `apt-get download`, extraidos numa pasta descartavel e usados por LD_LIBRARY_PATH, o ldd ficou sem nenhum 'not found' e o screenshot GEROU o arquivo. Falta so instalar de verdade. Os dois passos sao necessarios e nenhum sozinho abre o navegador. ATENCAO ao escopo: os dois consertam o playwright DO PROJETO (web/). O caminho do MCP continuaria pedindo o Chrome do sistema; para ele falta `npx playwright install chrome`, nao testado. Contagem exata: 5 libs faltam no binario `chrome`; no headless shell, que e o que o screenshot abre, faltam 4 (sem libsmime3). O verde do job web-e2e nao prova nada sobre esta maquina: ele roda `npx playwright install --with-deps chromium` no runner."
+    },
+    "serena": {
+      "enabled": true,
+      "proven": true,
+      "why": "uvx 0.14.0 instalado; MCP conectado e as ferramentas responderam nesta sessao"
+    }
   }
 }
