@@ -7,8 +7,9 @@ import { expect, test } from '@playwright/test';
 // typechecks verdes e o mock coerente, e so quebra aqui -- mas so se for um dos
 // campos que este spec afirma; os demais somem sem ninguem notar.
 //
-// Rodam so no projeto `real-api` (playwright.config.ts), que exige
-// VITE_API_BASE_URL apontando para um backend no ar.
+// Rodam so no projeto `real-api` (playwright.config.ts). A URL da API vem de
+// VITE_API_BASE_URL, com fallback para localhost:3000 -- a variavel nao e
+// obrigatoria, mas o backend no ar e: sem ele, o primeiro request falha.
 // O baseURL do projeto e o web (5174); a API fica noutra porta.
 const apiBaseUrl = process.env.VITE_API_BASE_URL ?? 'http://localhost:3000';
 
