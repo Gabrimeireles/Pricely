@@ -3,15 +3,20 @@ import { defineConfig, devices } from '@playwright/test';
 // Modo prova (scripts/proof.sh): grava vídeo, screenshot e trace de todo teste, desktop e celular.
 const proofDir = process.env.PROOF_DIR;
 
+// @real-api roda contra um backend de verdade (job web-e2e-real da CI): fora dele,
+// os projetos mockados precisam pular esses specs, senao quebram sem backend no ar.
+const realApiTag = /@real-api/;
+
 const browserProjects = [
-  { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-  { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-  { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  { name: 'chromium', use: { ...devices['Desktop Chrome'] }, grepInvert: realApiTag },
+  { name: 'firefox', use: { ...devices['Desktop Firefox'] }, grepInvert: realApiTag },
+  { name: 'webkit', use: { ...devices['Desktop Safari'] }, grepInvert: realApiTag },
+  { name: 'real-api', use: { ...devices['Desktop Chrome'] }, grep: realApiTag },
 ];
 
 const proofProjects = [
-  { name: 'proof-desktop', use: { ...devices['Desktop Chrome'], channel: 'chromium' } },
-  { name: 'proof-mobile', use: { ...devices['Pixel 7'], channel: 'chromium' } },
+  { name: 'proof-desktop', use: { ...devices['Desktop Chrome'], channel: 'chromium' }, grepInvert: realApiTag },
+  { name: 'proof-mobile', use: { ...devices['Pixel 7'], channel: 'chromium' }, grepInvert: realApiTag },
 ];
 
 export default defineConfig({
