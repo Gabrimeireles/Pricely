@@ -188,6 +188,100 @@ jobs:
           path: web/test-results
           retention-days: 7
 
+  # Unico job em que web e backend conversam. Os outros cinco nao pegam quebra de
+  # contrato: os tipos vivem duplicados em backend/src/common/contracts/ e em
+  # web/src/app/api.ts, e o e2e mockado e tipado contra a copia do web (#592).
+  web-e2e-real:
+    # Mesma fixacao do web-e2e: o Playwright 1.59 nao suporta ubuntu 26.04 (#589).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: pricely_ci
+          POSTGRES_USER: pricely
+          POSTGRES_PASSWORD: pricely
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pricely -d pricely_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://pricely:pricely@localhost:5432/pricely_ci
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      JWT_ACCESS_SECRET: ci-only-secret
+      PORT: 3000
+      APP_HOST: 127.0.0.1
+      NODE_ENV: test
+      APP_ENVIRONMENT: ci
+      WEB_APP_URL: http://127.0.0.1:5174
+      VITE_API_BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Migrate and seed the database
+        working-directory: backend
+        run: |
+          npm run db:generate
+          npm run db:migrate:deploy:safe
+          npm run db:seed
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+      - name: Start backend
+        working-directory: backend
+        run: |
+          npm run start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:3000/health; then
+              echo
+              echo "backend no ar"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "o backend nao respondeu /health em 120s"
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - name: E2E web contra o backend real
+        working-directory: web
+        run: npx playwright test --project=real-api
+      - name: Backend log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/backend.log"
+      - name: Upload e2e report
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: web-e2e-real-results
+          path: web/test-results
+          retention-days: 7
+
   mobile:
     runs-on: ubuntu-latest
     defaults:
